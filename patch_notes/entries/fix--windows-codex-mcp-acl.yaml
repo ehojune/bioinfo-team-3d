@@ -1,0 +1,6 @@
+pr: 1545
+rows:
+  - sha: fe5e9c3
+    at: "2026-12-22 17:00"
+    summary: Windows 비대화형 Codex 실행에서 읽기 전용 wiki MCP 조회와 산출물 폴더 접근이 되도록 고쳤습니다.
+    text: labhq_wiki MCP 설정에 default_tools_approval_mode="approve"를 추가하고 Windows에서 mkdir(mode=0o700)가 상위 ACL 상속을 끊지 않게 POSIX에서만 적용한다.

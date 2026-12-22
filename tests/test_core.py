@@ -69,7 +69,8 @@ def test_mcp_config_and_stdin(tmp_path, monkeypatch):
         overrides = dict(arg.split("=", 1) for arg in cmd if arg.startswith("mcp_servers."))
         fields = {k.removeprefix("mcp_servers.labhq_wiki."): json.loads(v) for k, v in overrides.items()}
         assert fields == {"command": sys.executable, "args": ["-m", "labhq.tools.wiki_mcp"],
-                          "env.LABHQ_CONFIG": str(config), "env.LABHQ_WORKDIR": str(tmp_path)}
+                          "env.LABHQ_CONFIG": str(config), "env.LABHQ_WORKDIR": str(tmp_path),
+                          "default_tools_approval_mode": "approve"}
         events = [
             {"session_id": "session"},
             {"type": "item.completed", "item": {"type": "agent_message", "text": "intermediate"}},

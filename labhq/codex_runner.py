@@ -52,6 +52,7 @@ def wiki_args(config, workdir):
         "args": ["-m", "labhq.tools.wiki_mcp"],
         "env.LABHQ_CONFIG": str(config),
         "env.LABHQ_WORKDIR": str(workdir),
+        "default_tools_approval_mode": "approve",
     }
     return [arg for k, v in fields.items()
             for arg in ("-c", f"mcp_servers.labhq_wiki.{k}={json.dumps(v, ensure_ascii=False)}")]
