@@ -1,7 +1,7 @@
 id: researcher
 name: 연구원
 role: 단독 연구 수행과 독립 검토
-character: raccoon
+character: rabbit
 engine: codex
 model_tier: reasoning
 sandbox: workspace-write

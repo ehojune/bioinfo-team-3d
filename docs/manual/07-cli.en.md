@@ -11,6 +11,7 @@ Direct assignments, plan-only requests and WSL selection keep their own routes.
 - `labhq -c config/labhq.yaml run "Review this hypothesis"` runs locally and audits the report in a separate read-only session.
 - `labhq -c config/labhq.yaml audit report.md --prompt "Check totals"` sends the UTF-8 report to Codex for review only.
 - Both accept `--json`. Unresolved findings or invalid audits return a nonzero status.
+- For automatic requests and local `run`, the audit gets read-only access to the researcher’s workspace and a list of collected files. It reviews HPC results on the PC without submitting another job.
 - Repairs resume the original session. Set `harness.max_repairs` from 0 to 3 (default 1). Zero still audits.
 - Local commands have no gateway budget cards, HPC or MCP tools. Use only material approved for the model.
 

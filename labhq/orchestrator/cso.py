@@ -3955,7 +3955,13 @@ class Orchestrator:
             origin = self._session_origin(rid, task.agent_id, task.resume_session_id)
             if origin:
                 task = task.model_copy(update={"meta": {**task.meta, "session_runner": origin}})
-        location = step_execution.task_location(request_row, task)
+        # Keep direct checkpoints for recovery, but review collected files on the producer's PC.
+        audit_source = task.meta.get("audit_source_task") if is_read_only_task(task.meta) else None
+        if audit_source and (store := getattr(self.hub, "store", None)) is not None:
+            producer = store.get("task", audit_source) or {}
+            if producer.get("request_id") == rid and producer.get("runner_id"):
+                task = task.model_copy(update={"meta": {**task.meta, "session_runner": producer["runner_id"]}})
+        location = None if audit_source else step_execution.task_location(request_row, task)
         task = step_execution.isolate_hpc_task(task, request_row)
         if location and not step_execution.mixed_hpc(location):
             if location.get("mode") == "hpc" and not await self._hpc_input_gate(rid):

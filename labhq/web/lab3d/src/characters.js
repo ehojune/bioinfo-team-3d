@@ -18,6 +18,7 @@ export const ROSTER=[
   {id:'facilities',name:'시설팀',species:'햄스터',role:'환경 오류 진단',prop:'점검표',fur:'#C5A678',seat:[-7.75,3.1],state:'queued'},
   {id:'contract',name:'병아리 파견직',species:'병아리',role:'논문의 방법 적용',prop:'논문을 접은 종이모자',fur:'#DFC46E',seat:[5.65,3.1],state:'queued'},
 ];
+export const RESEARCHER={id:'researcher',name:'토끼 연구원',species:'토끼',role:'연구 수행 · 검토',prop:'연구 노트',fur:'#B9A7A2',seat:[-7.75,-.4],state:'queued'};
 export const EDITOR={id:'editor',name:'비버 편집자',species:'비버',role:'보고서 편집',prop:'교정 원고',fur:'#A38061',seat:[7.75,2.8],state:'queued',archetype:'editor'};
 export const SOLO={id:'solo',name:'사자 단독 처리',species:'사자',role:'요청 단독 처리',prop:'완료 체크리스트',fur:'#C99A52',seat:[7.75,-.4],state:'queued',archetype:'solo'};
 
@@ -110,6 +111,9 @@ export function makeCharacter(s,parent,def,index){
     s.cyl(body,fur,[0,1.72,.25],[.17,.42,.17],[.45,0,0]);
     s.ball(body,cream,[0,1.25,.33],[.31,.35,.075]);
     s.bar(body,C.wood,[-.25,1.28,.385],[.25,1.28,.385],.018);
+  }else if(id==='researcher'){
+    for(const side of [-1,1])s.ball(head,fur,[side*.20,.49,0],[.105,.33,.095]);
+    muzzle(.18,.10,.34);
   }else if(id==='facilities'){
     roundEars(.38,.30,.14);muzzle(.29,.18,.34);
     for(const side of [-1,1])s.ball(head,cream,[side*.31,-.12,.30],[.18,.15,.13]);
@@ -181,6 +185,7 @@ export function makeCharacter(s,parent,def,index){
   else if(id==='qc_reviewer'){s.box(prop,C.red,[0,.065,0],[.48,.13,.35]);s.cyl(prop,C.dark,[0,.24,0],[.075,.28,.075]);s.ball(prop,C.dark,[0,.39,0],[.15,.075,.13]);s.box(prop,C.cream,[.24,.012,.27],[.48,.022,.29]);s.box(prop,C.moss,[.24,.03,.27],[.27,.01,.12]);}
   else if(id==='sci_reviewer'){book(C.edge,.50,.59);for(let j=0;j<3;j++)s.box(prop,[C.sage,C.gold,C.blue][j],[-.16+j*.16,.625,.02],[.13,.13,.06]);lines();}
   else if(id==='recruiter'){s.box(prop,C.sage,[0,.14,0],[.50,.28,.30]);s.box(prop,C.cream,[0,.31,.04],[.44,.08,.25]);s.ball(prop,C.rust,[-.13,.16,.17],[.055,.055,.02]);s.box(prop,C.edge,[.10,.18,.17],[.16,.018,.015]);}
+  else if(id==='researcher'){book(C.sage,.47,.55);s.box(prop,C.cream,[0,.36,.12],[.31,.12,.02]);}
   else if(id==='editor'){book(C.cream,.48,.47);s.bar(prop,C.edge,[-.23,.16,.14],[0,.28,.14],.015);s.bar(prop,C.edge,[0,.28,.14],[.23,.16,.14],.015);s.ball(prop,C.red,[0,.25,.16],[.063,.063,.02]);}
   else if(id==='solo'){book(C.cream,.48,.58);for(const y of [.22,.35,.48]){s.box(prop,C.moss,[-.15,y,.122],[.07,.07,.016]);s.bar(prop,C.edge,[-.17,y,.14],[-.14,y-.035,.14],.014);s.bar(prop,C.edge,[-.14,y-.035,.14],[-.08,y+.045,.14],.014);s.box(prop,C.sage,[.08,y,.122],[.25,.018,.016]);}}
   else {s.box(prop,C.sage,[0,.10,0],[.42,.20,.3]);s.box(prop,C.cream,[0,.205,0],[.38,.03,.27]);}

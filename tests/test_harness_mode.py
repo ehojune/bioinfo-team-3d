@@ -148,6 +148,31 @@ async def test_orchestrator_runs_only_researcher_and_finishes_revised_report():
     assert hub.requests["r"]["cost_usd"] == pytest.approx(0.08)
 
 
+async def test_whole_hpc_audit_reads_collected_outputs_without_submitting(monkeypatch):
+    from labhq.orchestrator.cso import Orchestrator
+    from tests.test_cso import FakeHub
+
+    async def reply(task):
+        return answer(task).model_copy(update={"workdir": "/runs/source", "outputs": ["outputs/table.csv"]})
+
+    hub = FakeHub(reply)
+    hub.requests["r"]["execution_location"] = {"mode": "hpc", "source": "PI", "runner_id": "local"}
+    hub.agents["worker"].update(runner_id="local", hpc_tools=True, whole_request_hpc=True, builtin_mcp=["hpc"])
+    orchestrator = Orchestrator(hub)
+    gate = AsyncMock(return_value=True)
+    monkeypatch.setattr(orchestrator, "_hpc_input_gate", gate)
+    _, _, error = await run_harness(Task(request_id="r", agent_id="worker", prompt="check"),
+                                    orchestrator.run_step, 0)
+    assert not error
+    run, audit = hub.calls
+    gate.assert_awaited_once_with("r")
+    assert run.meta["execution_location"]["mode"] == "hpc"
+    assert "execution_location" not in audit.meta
+    assert is_read_only_task(audit.meta) and not audit.resume_session_id and "workdir" not in audit.meta
+    assert audit.meta["upstream_dirs"] == ["/runs/source"]
+    assert "/runs/source" in audit.prompt and "outputs/table.csv" in audit.prompt
+
+
 async def test_local_runner_preserves_workspace_and_read_only_audit(tmp_path, monkeypatch):
     from argparse import Namespace
     from labhq.runner import structured_output
@@ -161,9 +186,17 @@ async def test_local_runner_preserves_workspace_and_read_only_audit(tmp_path, mo
 
     async def fake(adapter, ctx):
         assert ctx.mcp_servers == []
+        if ctx.read_only:
+            source = seen[-1][1]
+            assert source != ctx.workdir and not ctx.task.resume_session_id
+            assert ctx.task.meta["upstream_dirs"] == [str(source)]
+            assert "outputs/table.csv" in ctx.task.prompt
+            assert (source / "outputs/table.csv").read_text() == "total\n42\n"
+        else:
+            (ctx.workdir / "outputs/table.csv").write_text("total\n42\n")
         seen.append((ctx.task, ctx.workdir, ctx.read_only))
         return answer(ctx.task, "repair" if len(seen) == 2 else "pass").model_copy(
-            update={"workdir": str(ctx.workdir)})
+            update={"workdir": str(ctx.workdir), "outputs": [] if ctx.read_only else ["outputs/table.csv"]})
 
     monkeypatch.setattr(structured_output, "run_with_json_retries", fake)
     assert await harness_cli.execute(settings, Namespace(cmd="run", prompt="check", json=False)) == 0
