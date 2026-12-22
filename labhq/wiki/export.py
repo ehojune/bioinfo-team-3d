@@ -12,7 +12,7 @@ from pathlib import Path
 import yaml
 
 from ..adapters.owned import is_link, read_owned, write_owned_bytes
-from ..intake import overlaps_restricted
+from ..path_guard import overlaps_restricted
 from ..private_paths import credential_path, resolve_private_paths
 from ..test_guard import guard_test_path
 from . import plain_root, walker
@@ -21,7 +21,8 @@ from .index import _frontmatter
 
 def check_report_dir(settings, folder):
     guard_test_path(folder)
-    if (overlaps_restricted(str(folder), settings)
+    folder = folder.resolve()
+    if (credential_path(str(folder)) or overlaps_restricted(str(folder), settings)
             or any(folder.is_relative_to(p) or Path(p).is_relative_to(folder)
                    for p in resolve_private_paths(settings).paths)):
         raise ValueError("Report folder must be outside private and restricted paths")
@@ -101,7 +102,8 @@ def export_to_wiki(settings, source, *, title=None, subdir="notes", tags=(), for
         verdict = audit.get("verdict") if audit.get("sha256", digest) == digest else None
         verdict = verdict if verdict in ("pass", "repair") else "unknown"
     if run and not question:
-        question = json.loads(sidecar("manifest.json") or "{}").get("task", {}).get("prompt", "")
+        question = (json.loads(sidecar("harness_meta.json") or "{}").get("prompt")
+                    or json.loads(sidecar("manifest.json") or "{}").get("task", {}).get("prompt", ""))
         if question.startswith("Read-only wiki hints ("):
             question = question.partition("\n\n")[2]
     title = " ".join((title or question or (base.name if run else path.stem)).split())[:160]
@@ -110,7 +112,8 @@ def export_to_wiki(settings, source, *, title=None, subdir="notes", tags=(), for
     note = root / "wiki" / subdir / f"{today}-{slug}.md"
     if _plain(note):
         old, _ = _frontmatter(note.read_text(encoding="utf-8").splitlines())
-        if old.get("source_collection") != "labhq_research" or (old.get("title") != title and not force):
+        if old.get("source_collection") != "labhq_research" or (not force and (
+                old.get("title") != title or old.get("labhq_report_sha256") != digest)):
             raise ValueError("Refusing to overwrite a different note")
     meta = dict(title=title, date=today, category=[subdir], source_collection="labhq_research",
                 tags=[t.strip() for group in tags for t in group.split(",") if t.strip()],

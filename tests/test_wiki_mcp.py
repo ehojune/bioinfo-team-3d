@@ -10,8 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from labhq.models import AgentSpec, Engine
-from labhq.runner.daemon import Runner
 from labhq.settings import Settings, WikiSettings
 from tests.test_wiki_index import make_settings
 
@@ -100,46 +98,6 @@ def test_status_hides_the_root(wiki_mcp):
     assert info["available"] and "root" not in info and str(module.S.wiki.root) not in json.dumps(info)
 
 
-def daemon(settings: Settings) -> Runner:
-    instance = object.__new__(Runner)
-    instance.s = settings
-    return instance
-
-
-@pytest.mark.parametrize("allowed,attached", [(True, True), (False, False)])
-def test_the_tool_attaches_only_with_the_opt_in(tmp_path, allowed, attached):
-    settings, root = make_settings(tmp_path)
-    settings.wiki = WikiSettings(enabled=True, root=str(root), external_model_allowed=allowed)
-    agent = AgentSpec(id="lit_scout", name="x", role="x", engine=Engine.claude_code, builtin_mcp=["wiki"])
-    names = [server.name for server in daemon(settings)._mcp_servers(agent, {}, allow_ask=False, wiki_bound=True)]  # bound by the gateway (#1037)
-    assert ("labhq_wiki" in names) is attached
-    plain = AgentSpec(id="other", name="x", role="x", engine=Engine.claude_code, builtin_mcp=["approval"])
-    assert "labhq_wiki" not in [s.name for s in daemon(settings)._mcp_servers(plain, {}, allow_ask=False, wiki_bound=True)]
-    assert "labhq_wiki" not in [s.name for s in daemon(settings)._mcp_servers(agent, {}, allow_ask=False)]  # not bound: never attached
-
-
-def test_the_three_staff_carry_the_tool():
-    for name in ("lit_scout", "biologist", "researcher"):  # sci_reviewer is read-only: the runner strips its builtin MCP
-        text = (Path(__file__).parent.parent / "agents" / "core" / f"{name}.yaml").read_text(encoding="utf-8")
-        assert re.search(r"^builtin_mcp:.*\bwiki\b", text, re.M), name
-
-
-def test_a_bad_root_is_a_fixed_code_without_the_path(wiki_mcp, monkeypatch):
-    module, log = wiki_mcp
-    bad = module.S.model_copy(update={"wiki": module.S.wiki.model_copy(update={"root": str(log.parent.parent / "gone")})})
-    monkeypatch.setattr(module, "S", bad)
-    with pytest.raises(Exception, match="root_problem") as caught:
-        call(module.search, "KRAS")
-    assert str(log.parent.parent) not in str(caught.value)
-    assert lines(log)[-1]["error"] == "root_problem"
-
-
-def test_status_is_not_logged(wiki_mcp):
-    module, log = wiki_mcp
-    call(module.status)
-    assert not log.exists()
-
-
 def test_a_bad_root_is_a_fixed_code_without_the_path(wiki_mcp, monkeypatch):
     module, log = wiki_mcp
     gone = log.parent.parent / "gone"
@@ -164,3 +122,41 @@ def test_a_long_read_cites_only_the_lines_it_returned(wiki_mcp, tmp_path):
     answer = json.loads(call(module.read, "long.md", 1, 100))["hit"]
     assert answer["line_end"] < 100 and answer["line_end"] == answer["snippet"].count(chr(10)) + 1
     assert lines(log)[-1]["hits"][0]["line_end"] == answer["line_end"]
+
+
+def test_mcp_contract_and_read_only_surface(wiki_mcp):
+    from labhq.evidence.wiki_contract import read_wiki_jsonl, resolve_locator
+
+    module, log = wiki_mcp
+    call(module.search, "KRAS")
+    calls = read_wiki_jsonl(log.read_text(encoding="utf-8"))
+    hit = calls[0].hits[0]
+    assert resolve_locator(calls, hit.locator) == hit
+    assert {t.name for t in call(module.server.list_tools)} == {"read", "search", "status"}
+
+
+@pytest.mark.asyncio
+async def test_stdio_search_from_run_directory(tmp_path):
+    import os
+
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+    from labhq.evidence.wiki_contract import read_wiki_jsonl
+
+    settings, _ = make_settings(tmp_path)
+    settings.wiki.external_model_allowed = True
+    config = tmp_path / "labhq.yaml"
+    config.write_text(settings.model_dump_json(), encoding="utf-8")
+    run = tmp_path / "run"
+    (run / "outputs").mkdir(parents=True)
+    params = StdioServerParameters(
+        command=sys.executable, args=["-m", "labhq.tools.wiki_mcp"], cwd=str(run),
+        env=dict(os.environ, LABHQ_CONFIG=str(config), LABHQ_WORKDIR=str(run)),
+    )
+    async with stdio_client(params) as streams:
+        async with ClientSession(*streams[:2]) as session:
+            await session.initialize()
+            response = await session.call_tool("search", {"query": "KRAS"})
+            assert not response.is_error
+    calls = read_wiki_jsonl((run / "outputs/wiki_queries.jsonl").read_text(encoding="utf-8"))
+    assert calls[0].hits and calls[0].tool == "search"

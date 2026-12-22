@@ -1,2 +1,1 @@
-labhq.cmd text eol=crlf
-labhq.sh text eol=lf
+*.sh text eol=lf

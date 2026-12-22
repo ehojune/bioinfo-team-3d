@@ -12,8 +12,8 @@ import os
 from pathlib import Path
 from typing import Any
 
-from ..intake import _is_link, check_reference_path, overlaps_zone, scan_reference_dir
-from ..runner.workspace import restricted_zones
+from ..path_guard import _is_link, check_reference_path, overlaps_zone, scan_reference_dir
+from ..path_guard import restricted_zones
 from ..private_paths import configured_private_paths, credential_path, inside_any
 
 

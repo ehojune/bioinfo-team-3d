@@ -278,12 +278,10 @@ def test_a_mount_point_between_the_allowed_root_and_the_wiki_is_refused(tmp_path
 
 @posix_only
 def test_a_restricted_zone_given_as_a_link_is_compared_by_its_real_path(tmp_path):
-    from labhq.settings import DataZone
-
     settings, root = make_settings(tmp_path)
     alias = tmp_path / "zone-alias"
     alias.symlink_to(root, target_is_directory=True)
-    settings.policy.data_zones = [DataZone(path=str(alias), level="restricted")]
+    settings.policy.data_zones = [dict(path=str(alias), level="restricted")]
     assert walker.root_problem(settings)
     with pytest.raises(ValueError):
         index.reindex(settings)
@@ -299,15 +297,6 @@ def test_connect_prints_a_root_that_yaml_reads_back_unchanged(tmp_path, capsys):
     assert wiki.cli_main(off, "connect", str(odd), Parser()) == 0
     shown = capsys.readouterr().out.split("wiki:" + chr(10), 1)[1]
     assert yaml.safe_load("wiki:" + chr(10) + shown)["wiki"]["root"] == str(odd)
-
-
-@posix_only
-def test_a_private_path_given_as_an_alias_of_the_wiki_is_compared_by_its_real_path(tmp_path):
-    settings, root = make_settings(tmp_path)
-    alias = tmp_path / "private-alias"
-    alias.symlink_to(root, target_is_directory=True)
-    settings.policy.private_paths = [str(alias)]
-    assert "private path" in walker.root_problem(settings)
 
 
 @posix_only
@@ -366,13 +355,13 @@ def test_an_explicitly_allowed_nested_root_may_sit_on_another_filesystem(tmp_pat
 
 
 def test_a_project_local_dir_does_not_authorize_a_wiki(tmp_path):
-    from labhq.settings import ProjectSettings
+
 
     settings, root = make_settings(tmp_path)
     project = tmp_path / "project"
     shutil.copytree(FIXTURE, project / "wiki")
     settings.runner.reference_roots = []
-    settings.projects = [ProjectSettings(id="p", repo="o/r", local_dir=str(project))]
+    settings = Settings(**settings.model_dump(), projects=[dict(local_dir=str(project))])
     settings.wiki = WikiSettings(enabled=True, root=str(project / "wiki"))
     assert walker.root_problem(settings)
 

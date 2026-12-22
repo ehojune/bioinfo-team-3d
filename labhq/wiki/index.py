@@ -30,7 +30,8 @@ DOI = re.compile(r"10\.\d{4,9}/[^\s<>\"')\]]+")
 PMID = re.compile(r"\bPMID:?\s*(\d{1,9})\b", re.IGNORECASE)
 URL = re.compile(r"https?://[^\s<>\"')\]]+")
 FM_KEYS = ("title", "status", "source", "sources", "doi", "pmid", "url", "date", "updated",
-           "category", "tags", "authors", "year", "source_collection", "pdf_filename")
+           "category", "tags", "authors", "year", "source_collection", "pdf_filename",
+           "labhq_report_sha256", "audit_verdict")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS docs(id INTEGER PRIMARY KEY, rel_path TEXT UNIQUE NOT NULL, size INTEGER, mtime_ns INTEGER,
