@@ -629,6 +629,8 @@ def run(config: str | None = None, *, yes: bool = False, dry_run: bool = False,
             print("fork 자동 생성은 아직 지원하지 않습니다. 해당 저장소의 쓰기 권한이 필요합니다.")
             bioinfo["pipeline_pr"] = _ask("공개 pipeline 기여에 동의하나요? (y/N)", "n", yes).lower() == "y"
             print("policy.bioinfo_agent.pipeline_pr: " + str(bioinfo["pipeline_pr"]).lower())
+        if data.get("harness", {}).get("enabled"):
+            print("기본은 Codex 연구원입니다. 팀 승인 절차를 쓰려면 팀 또는 연구를 선택하세요.")
         print("켜 둔 기본 설정: 연구 모드(CP1·CP2, 분야 팩 " + ", ".join(data["research"]["active_packs"]) + "), "
               "산출물 종류 선언. 끄려면 설정의 research.enabled·"
               "plan.declare_output_types를 바꾸세요.")
@@ -661,7 +663,7 @@ def run(config: str | None = None, *, yes: bool = False, dry_run: bool = False,
                 command = codex_command(settings, env)
                 print("로그인 뒤 elevated sandbox 준비: " + setup_hint(staff_home, command, env))
         if claude_home:
-            print("Claude 직원 로그인은 직접 실행하세요(새 창에서): " + doctor.claude_login_command(_is_windows()))
+            print("Claude 직원을 선택할 때만 새 창에서 로그인하세요: " + doctor.claude_login_command(_is_windows()))
     if not yes and not dry_run:
         if existing is not None and not force and _interactive():
             _ask_existing_hpc_login_limits(settings, target, yes)

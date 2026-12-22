@@ -3951,6 +3951,10 @@ class Orchestrator:
         task = self._with_research_round(self._with_request_identity(task))
         rid = task.request_id or ""
         request_row = self.hub.requests.get(rid) or {}
+        if task.meta.get("harness_turn") and task.resume_session_id:
+            origin = self._session_origin(rid, task.agent_id, task.resume_session_id)
+            if origin:
+                task = task.model_copy(update={"meta": {**task.meta, "session_runner": origin}})
         location = step_execution.task_location(request_row, task)
         task = step_execution.isolate_hpc_task(task, request_row)
         if location and not step_execution.mixed_hpc(location):
@@ -7352,6 +7356,21 @@ class Orchestrator:
                      (req.get("project_dirs") or reference_meta(req).get("reference_dirs"))))
                     and not await self._choose_execution(rid)):
                 return  # saved input compatibility precedes briefing, precedent and every local model turn
+            if req.get("harness") and not req.get("research_contract"):
+                from .harness import run_harness
+
+                if not await self._choose_execution(rid):
+                    return
+                await self._plan_clarification(rid, {})
+                config = req["harness"]
+                base = Task(agent_id=config["agent_id"], request_id=rid, prompt=text,
+                            budget_usd=req.get("budget_usd"),
+                            meta={**refs, "title": text[:100], "project_dirs": req.get("project_dirs", [])})
+                result, results, error = await run_harness(base, self.run_step, config["max_repairs"])
+                error = self.budget_denials.get(rid) or error
+                await self._finish(rid, result.text, results, ok=not error, error=error,
+                                   preserve_report=bool(result.text.strip()))
+                return
             research_pilot = bool(self.hub.s.research.enabled)
             intake = (classify_intake(req["text"], req.get("work_kind", "auto"),
                                       scope_status=req.get("scope_status", "in_scope"), mode=req["mode"])

@@ -2074,6 +2074,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("-c", "--config", default=None, help="config YAML (default: $LABHQ_CONFIG)")
     p.add_argument("--instance", help="use ~/.labhq/NAME/labhq.yaml")
     sub = p.add_subparsers(dest="cmd", required=True)
+    from . import harness_cli
+    harness_cli.add_commands(sub)
     init = sub.add_parser("init", help="configure this installation and run doctor")
     init.add_argument("--yes", action="store_true", help="accept suggested defaults")
     init.add_argument("--dry-run", action="store_true", help="preview without writing files")
@@ -2284,6 +2286,8 @@ def main(argv: list[str] | None = None) -> None:
             p.exit(1, f"init: {exc}\n")
         except (OSError, ValueError, YAMLError):
             p.exit(1, "init: 설정을 읽거나 쓸 수 없습니다. 설정 파일과 권한을 확인하세요.\n")
+        if not result["summary"]["fail"] and not args.dry_run:
+            print("데몬 없이 시작하려면 labhq run 또는 labhq audit을 사용하세요. Codex 로그인이 필요합니다.")
         if result["summary"]["fail"]:
             raise SystemExit(1)
         return
@@ -2305,6 +2309,15 @@ def main(argv: list[str] | None = None) -> None:
         s = Settings.load(args.config)
     except FileNotFoundError as exc:
         p.exit(2, f"labhq: {exc}\n")
+
+    if args.cmd in ("run", "audit"):
+        try:
+            code = asyncio.run(harness_cli.execute(s, args))
+        except (ValueError, RuntimeError, KeyError, OSError) as exc:
+            p.exit(1, f"{args.cmd}: {exc}\n")
+        if code:
+            raise SystemExit(code)
+        return
 
     if args.cmd in ("setup-wsl", "wsl-runner"):
         from .wsl_setup import WslError, check, control, render as render_wsl, setup
@@ -2420,6 +2433,8 @@ def main(argv: list[str] | None = None) -> None:
             _claim_or_exit(s, "runner")  # before Runner opens runner-<id>.sqlite3
             asyncio.run(_run_runner_with_interrupts(Runner(s), diagnostics))
     elif args.cmd == "status":
+        print(f"기본 모드: harness ({s.harness.agent_id}, 수정 최대 {s.harness.max_repairs}회)"
+              if s.harness.enabled else "기본 모드: team")
         for row in _local_process_diagnostics(s):
             print(row["detail"])
         health = _api(s, "GET", "/api/health")

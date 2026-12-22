@@ -1,0 +1,183 @@
+import time
+from pathlib import Path
+from unittest.mock import AsyncMock
+
+import pytest
+
+from labhq import cli, harness_cli
+from labhq.adapters import is_read_only_task
+from labhq.gateway.server import RequestIn, _checkpoint_key
+from labhq.models import Task, TaskResult
+from labhq.orchestrator.harness import run_harness
+from labhq.settings import Settings
+from tests.test_shutdown_interrupted import make_hub
+
+
+def answer(task, verdict="pass"):
+    audit = task.meta["harness_turn"].startswith("audit_")
+    return TaskResult(task_id=task.id, agent_id=task.agent_id, ok=True, text=task.meta["harness_turn"],
+                      cost_usd=0.02, workdir="work", session_id="audit" if audit else "original",
+                      structured={"verdict": verdict, "feedback": "check totals"} if audit else None)
+
+
+async def test_restart_replays_each_turn_only_once(tmp_path, monkeypatch):
+    hub = make_hub(tmp_path)
+    hub.requests["r"].update(status="running", cost_usd=0, cost_known=True, budget_usd=10)
+    hub.set_roster("local", [{"id": "worker", "engine": "codex"}])
+    hub.runners["local"] = AsyncMock()
+    hub.runner_incarnations["local"] = "incarnation"
+    sent = []
+
+    async def send(runner_id, message):
+        if message["type"] != "task.dispatch":
+            return
+        task = Task.model_validate(message["task"])
+        sent.append(task)
+        result = answer(task, "repair" if len(sent) == 2 else "pass")
+        await hub.on_runner_message(runner_id, {"type": "task.result", "task_id": task.id, "request_id": "r",
+                                               "data": result.model_dump(mode="json")})
+
+    monkeypatch.setattr(hub, "send_runner", send)
+    base = Task(request_id="r", agent_id="worker", prompt="check")
+
+    async def interrupt(task):
+        if task.meta["harness_turn"] == "repair_1":
+            raise InterruptedError
+        return await hub.dispatch(task)
+
+    with pytest.raises(InterruptedError):
+        await run_harness(base, interrupt, 1)
+    hub.recovery_steps.add("r")
+    hub.recovery_started["r"] = time.time() + 1
+    assert hub.store.get("task", base.id)["harness_turn"] == "run"
+    adopted = []
+
+    async def recover(task):
+        adopted.append(hub.recovery_task_id(task))
+        return await hub.dispatch(task)
+
+    result, turns, error = await run_harness(base.model_copy(update={"id": "new"}), recover, 1)
+    assert not error and result.text == "repair_1"
+    assert adopted == [sent[0].id, sent[1].id, None, None]
+    assert list(turns) == [t.meta["harness_turn"] for t in sent] == ["run", "audit_1", "repair_1", "audit_2"]
+    run, audit, repair, _ = sent
+    assert run.meta["step_id"] == repair.meta["step_id"] == "harness"
+    assert run.meta["revision"] == repair.meta["revision"] == 0
+    assert repair.resume_session_id == "original" and repair.meta["workdir"] == "work"
+    assert not audit.resume_session_id and is_read_only_task(audit.meta)
+    assert not hub._matches_recovery(repair, hub.store.get("task", run.id))
+    assert hub.requests["r"]["cost_usd"] == pytest.approx(0.08)
+    for task in sent:
+        hub.store.delete("task", task.id)
+    for task in sent:
+        assert hub.recovery_task_id(task) == task.id
+        assert (await hub.dispatch(task)).task_id == task.id
+    assert len(sent) == 4
+    assert _checkpoint_key("r", "direct", {}) == "r:direct"
+    assert _checkpoint_key("r", "s1", {}) == "r:s1"
+
+
+@pytest.mark.parametrize("options", [{}, {"route": "team"}, {"mode": "plan_only"}, {"mode": "direct"},
+                                     {"work_kind": "research"}, {"run_where": "wsl"}])
+async def test_route_frozen_in_both_creation_paths(tmp_path, monkeypatch, options):
+    hub = make_hub(tmp_path)
+    assert not hub.s.harness.enabled
+    hub.s.harness.enabled = True
+    monkeypatch.setattr(hub, "track_request", lambda rid, coro: coro.close())
+    body = RequestIn(text="question", **options)
+    for rid in [hub.create_request(body), await hub.acreate_request(body)]:
+        assert ("harness" in hub.requests[rid]) == (not options)
+        if not options:
+            assert hub._resume_agents(rid) == {"researcher"}
+
+
+@pytest.mark.parametrize("verdict", ["repair", "invalid"])
+async def test_audit_fails_closed(verdict):
+    calls = []
+
+    async def dispatch(task):
+        calls.append(task)
+        return answer(task, verdict)
+
+    _, _, error = await run_harness(Task(agent_id="worker", prompt="check"), dispatch, 0)
+    assert error and len(calls) == 2
+
+
+@pytest.mark.parametrize("cmd", ["run", "audit"])
+def test_local_cli_uses_no_server(tmp_path, monkeypatch, cmd, capsys):
+    s = Settings()
+    s.runner.agents_dir = str(Path(__file__).resolve().parents[1] / "agents")
+    s.runner.workspace_root = str(tmp_path / "runs")
+    monkeypatch.setattr(Settings, "load", lambda path: s)
+    monkeypatch.setattr(cli, "_api", lambda *a, **kw: pytest.fail("gateway call"))
+    calls = []
+
+    async def run(self, task):
+        assert not self.registry.get(task.agent_id).builtin_mcp
+        calls.append(task)
+        return answer(task)
+
+    monkeypatch.setattr(harness_cli.LocalRunner, "run_task", run)
+    report = tmp_path / "report.md"
+    report.write_text("evidence", encoding="utf-8")
+    cli.main([cmd, str(report) if cmd == "audit" else "question", "--json"])
+    assert '"ok": true' in capsys.readouterr().out
+    assert len(calls) == (2 if cmd == "run" else 1)
+    assert is_read_only_task(calls[-1].meta)
+    if cmd == "audit":
+        assert "evidence" in calls[-1].prompt
+
+
+async def test_orchestrator_runs_only_researcher_and_finishes_revised_report():
+    from labhq.orchestrator.cso import Orchestrator
+    from tests.test_cso import FakeHub
+
+    async def reply(task):
+        return answer(task, "repair" if task.meta["harness_turn"] == "audit_1" else "pass")
+
+    hub = FakeHub(reply)
+    hub.requests["r"].update(mode="orchestrate", harness={"agent_id": "worker", "max_repairs": 1})
+    hub.supports_resume = lambda agent: True
+    orchestrator = Orchestrator(hub)
+    orchestrator._session_origin = lambda *args: "original-runner"
+    await orchestrator.run_request("r")
+    assert hub.calls[2].meta["session_runner"] == "original-runner"
+    assert [t.meta["harness_turn"] for t in hub.calls] == ["run", "audit_1", "repair_1", "audit_2"]
+    assert hub.requests["r"]["status"] == "done"
+    assert "repair_1" in hub.requests["r"]["report"]
+    assert hub.requests["r"]["cost_usd"] == pytest.approx(0.08)
+
+
+async def test_local_runner_preserves_workspace_and_read_only_audit(tmp_path, monkeypatch):
+    from argparse import Namespace
+    from labhq.runner import structured_output
+
+    settings = Settings()
+    settings.runner.agents_dir = str(Path(__file__).resolve().parents[1] / "agents")
+    settings.runner.workspace_root = str(tmp_path / "runs")
+    settings.gateway.state_dir = str(tmp_path / "gateway")
+    settings.runner.force_engine = "mock"
+    seen = []
+
+    async def fake(adapter, ctx):
+        assert ctx.mcp_servers == []
+        seen.append((ctx.task, ctx.workdir, ctx.read_only))
+        return answer(ctx.task, "repair" if len(seen) == 2 else "pass").model_copy(
+            update={"workdir": str(ctx.workdir)})
+
+    monkeypatch.setattr(structured_output, "run_with_json_retries", fake)
+    assert await harness_cli.execute(settings, Namespace(cmd="run", prompt="check", json=False)) == 0
+    assert [row[2] for row in seen] == [False, True, False, True]
+    assert seen[0][1] == seen[2][1] != seen[1][1]
+
+
+async def test_audit_refuses_private_report_before_runner(tmp_path):
+    from argparse import Namespace
+
+    report = tmp_path / "private" / "report.md"
+    report.parent.mkdir()
+    report.write_text("private", encoding="utf-8")
+    settings = Settings()
+    settings.policy.private_paths = [str(report.parent)]
+    with pytest.raises(ValueError, match="private"):
+        await harness_cli.execute(settings, Namespace(cmd="audit", prompt="check", report=report))

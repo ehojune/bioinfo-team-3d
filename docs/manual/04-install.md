@@ -2,6 +2,11 @@
 
 ## 설치와 첫 설정
 
+**브랜치 미리보기**
+로컬 [실행과 검토](07-cli.md)에는 Codex를 설치하고 직원 계정으로 로그인하세요.
+새 `labhq init` 설정은 Codex 연구원을 기본으로 씁니다. 이 경로에서는 Claude Code와 플러그인을 설치하지 않아도 됩니다.
+`harness.enabled`를 `false`로 바꾸면 팀 접수로 돌아가고 `labhq doctor`가 전체 직원을 검사합니다.
+
 
 **프로세스 경계(#666):** 기본 off이며 embedding Python API에서 요청하면 unsupported로 실행을 거부합니다. 실제 OS 보호와 인증 cleanup은 미검증입니다.
 

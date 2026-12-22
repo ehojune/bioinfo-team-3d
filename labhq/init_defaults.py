@@ -15,6 +15,7 @@ from typing import Any
 
 # (setting path, value). Lists compare as written.
 REFERENCE_BEHAVIOUR: tuple[tuple[str, Any], ...] = (
+    ("harness.enabled", True),
     ("research.enabled", True),
     ("research.evidence_checkpoint", True),
     ("research.active_packs", ["bulk_tumor_normal@3", "single_cell_de@3"]),

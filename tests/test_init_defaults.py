@@ -58,7 +58,7 @@ def no_input(monkeypatch):
 
 def test_reference_list_is_small_explicit_and_has_no_personal_value():
     paths = [path for path, _ in init_defaults.REFERENCE_BEHAVIOUR]
-    assert paths == ["research.enabled", "research.evidence_checkpoint", "research.active_packs",
+    assert paths == ["harness.enabled", "research.enabled", "research.evidence_checkpoint", "research.active_packs",
                      "plan.declare_output_types"]
     text = repr(init_defaults.REFERENCE_BEHAVIOUR)
     assert not any(word in text for word in ("token", "key", "/", "\\", "@codex"))

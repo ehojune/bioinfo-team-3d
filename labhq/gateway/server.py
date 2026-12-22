@@ -436,6 +436,11 @@ class AskPublicationIncomplete(Exception):
     """Publication failed before the ask was started; its event has a durable key."""
 
 
+def _checkpoint_key(rid, sid, meta):
+    turn = meta.get("harness_turn")
+    return f"{rid}:harness:{turn}" if turn else f"{rid}:{sid}"
+
+
 class Hub:
     result_review_required = True
 
@@ -1874,7 +1879,7 @@ class Hub:
             return choice[0]
         sid = task.meta.get("step_id") or task.meta.get("kind")
         if sid and task.request_id in self.recovery_steps and task.meta.get("kind") == "direct":
-            checkpoint = self.store.get("step_checkpoint", f"{task.request_id}:direct")
+            checkpoint = self.store.get("step_checkpoint", _checkpoint_key(task.request_id, "direct", task.meta))
             result = (checkpoint or {}).get("result")
             if (isinstance(result, dict) and isinstance(result.get("task_id"), str)
                     and not self._interrupted_recovery_result(result)):
@@ -1904,6 +1909,7 @@ class Hub:
         if kind == "direct" and entry_step == "direct":  # records written before control-phase recovery
             entry_step = None
         return bool(kind and entry.get("request_id") == task.request_id and
+                    (entry.get("harness_turn") or None) == (task.meta.get("harness_turn") or None) and
                     entry.get("kind") == kind and entry_step == task.meta.get("step_id") and
                     int(entry.get("revision") or 0) == int(task.meta.get("revision") or 0) and
                     int(entry.get("parse_attempt", prior_meta.get("parse_attempt")) or 0) ==
@@ -2147,6 +2153,8 @@ class Hub:
 
     def _resume_agents(self, rid: str) -> set[str]:
         req = self.requests[rid]
+        if req.get("harness"):
+            return {req["harness"]["agent_id"]}
         if req.get("mode") == "direct":
             return set() if self.completed_direct_result(rid) else {req["agent_id"]}
         if req.get("mode") == "plan_only":
@@ -4678,7 +4686,7 @@ class Hub:
             if task and task.get("request_id") in self.requests and (task.get("step_id") or task.get("kind") == "direct"):
                 rid = task["request_id"]
                 sid = task.get("step_id") or "direct"
-                await self.store.aput("step_checkpoint", f"{rid}:{sid}",
+                await self.store.aput("step_checkpoint", _checkpoint_key(rid, sid, task),
                                {"task_id": tid, "attempt": task.get("attempt", 1),
                                 "revision": task.get("revision", 0),
                                 "result": result.model_dump(mode="json")})
@@ -4909,7 +4917,7 @@ class Hub:
         if sid and task.request_id in self.recovery_steps:
             choice = self._recovery_choice(task)
             if choice is None and task.meta.get("kind") == "direct":
-                checkpoint = self.store.get("step_checkpoint", f"{task.request_id}:direct")
+                checkpoint = self.store.get("step_checkpoint", _checkpoint_key(task.request_id, "direct", task.meta))
                 if (checkpoint and checkpoint.get("result")
                         and not self._interrupted_recovery_result(checkpoint["result"])):
                     return TaskResult.model_validate(checkpoint["result"]).model_copy(update={"cost_usd": 0.0})
@@ -4920,7 +4928,7 @@ class Hub:
                 if entry.get("completed") and entry.get("result"):
                     self.recovered_tasks.add(tid)
                     return TaskResult.model_validate(entry["result"]).model_copy(update={"cost_usd": 0.0})
-                checkpoint = self.store.get("step_checkpoint", f"{task.request_id}:{sid}")
+                checkpoint = self.store.get("step_checkpoint", _checkpoint_key(task.request_id, sid, task.meta))
                 if checkpoint and checkpoint.get("task_id") == tid:
                     self.recovered_tasks.add(tid)
                     return TaskResult.model_validate(checkpoint["result"]).model_copy(update={"cost_usd": 0.0})
@@ -4991,6 +4999,8 @@ class Hub:
                                           "step_id": task.meta.get("step_id"), "kind": task.meta.get("kind"),
                                           "attempt": task.meta.get("attempt", 1),
                                           "revision": task.meta.get("revision", 0),
+                                          **({"harness_turn": task.meta["harness_turn"]}
+                                             if task.meta.get("harness_turn") else {}),
                                           "parse_attempt": task.meta.get("parse_attempt", 0),
                                           "parent_task": task.meta.get("parent_task"),
                                           "payload": task.model_dump(mode="json"),
@@ -6305,6 +6315,15 @@ class Hub:
             options["audit_repair_before_cp2"] = research.audit_repair_before_cp2
         return options
 
+    def _freeze_route(self, req, body, extra):
+        if (self.s.harness.enabled and body.mode == "orchestrate" and body.route == "auto"
+                and body.work_kind != "research" and body.scope_status == "in_scope"
+                and body.run_where == "auto" and not body.cso_model and not extra):
+            req["harness"] = self.s.harness.model_dump()
+            req["research_options"] = {"contract_version": 2, "final_checkpoint": False}
+        else:
+            req["research_options"] = self._request_research_options(body)
+
     def create_request(self, body: RequestIn, extra: dict[str, Any] | None = None) -> str:
         """``extra``: request fields saved in the same first write (a CP1 수정 요청's links, plan and answers)."""
         self._check_run_where(body)
@@ -6335,7 +6354,7 @@ class Hub:
         # snapshot, prompts or reports.
         originals = [{"value": r.value, "original": r.original} for r in body.references if r.original]
         req["environment"] = environment_snapshot(self)
-        req["research_options"] = self._request_research_options(body)
+        self._freeze_route(req, body, extra)
         self.requests[rid] = req
         if proj:
             self.result_storage.inherited(rid)
@@ -6381,7 +6400,7 @@ class Hub:
         # snapshot, prompts or reports.
         originals = [{"value": r.value, "original": r.original} for r in body.references if r.original]
         req["environment"] = environment_snapshot(self)
-        req["research_options"] = self._request_research_options(body)
+        self._freeze_route(req, body, extra)
         self.requests[rid] = req
         if proj:
             await self.result_storage.ainherited(rid)
@@ -6602,6 +6621,7 @@ class Hub:
             await self.prepare_wsl_request(rid)  # before the plan reads the roster: a ready WSL puts bioinfo-agent in it
         # The plan reads the roster before its first dispatch, so wait for the first agent's runner here (R15).
         first = r.get("agent_id") if r.get("mode") == "direct" else self.s.orchestrator.cso_agent
+        first = (r.get("harness") or {}).get("agent_id", first)
         probe = Task(agent_id=str(first or ""), request_id=rid, prompt="")
         self._pin_wsl_request(probe)  # a pinned first agent waits for its WSL runner, not for the owner (#1204)
         if (first and not _runner_ready_for(self, first, probe.meta) and

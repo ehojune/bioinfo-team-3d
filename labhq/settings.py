@@ -838,7 +838,15 @@ class SupervisorSettings(_SettingsModel):
     backoff_cap_s: float = Field(default=120, ge=0)
 
 
+class HarnessSettings(_SettingsModel):
+    enabled: bool = False  # opt in through init, preserve existing installations
+    agent_id: str = Field(default="researcher", min_length=1)
+    max_repairs: int = Field(default=1, ge=0, le=3)
+
+
 class Settings(_SettingsModel):
+    harness: HarnessSettings = Field(default_factory=HarnessSettings)
+
     @model_validator(mode="before")
     @classmethod
     def discard_retired_shadow_setting(cls, value: Any) -> Any:

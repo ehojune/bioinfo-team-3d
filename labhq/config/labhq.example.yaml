@@ -4,6 +4,7 @@
 # Paper2Agent 채용(recruit)은 v1.0에서 꺼 둠(#1336).
 # 끄려면 research.enabled·plan.declare_output_types를 바꿈. 이 값들은
 # labhq/init_defaults.py의 목록과 tests/test_init_defaults.py가 같게 맞춰 둠.
+harness: {enabled: true, agent_id: researcher, max_repairs: 1}
 gateway:
   host: 127.0.0.1            # 폰에서 접속하려면 Tailscale IP나 0.0.0.0 + TLS 프록시
   port: 8787
