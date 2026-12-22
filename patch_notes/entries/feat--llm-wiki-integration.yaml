@@ -4,3 +4,7 @@ rows:
     at: "2026-12-22 16:05"
     summary: 개인 LLM-wiki에서 관련 노트를 자동 참고하고 감사 통과 결과를 노트로 안전하게 되돌려 남길 수 있습니다.
     text: wiki 색인에 Karpathy frontmatter와 wikilink 추출을 더하고 connect --apply, 자동 브리핑, 로컬 run의 읽기 전용 labhq_wiki MCP, wiki export 및 run --export-wiki를 추가했다. 독립 audit 명령도 보고서 부모 폴더를 읽기 전용으로 전달한다.
+  - sha: 771cde7
+    at: "2026-12-22 16:22"
+    summary: 저장된 실행 보고서를 검토할 때 인용 경로 기준을 실행 폴더로 맞췄습니다.
+    text: labhq audit이 outputs/ 아래 보고서를 받을 때 실행 루트 폴더를 검사해 읽기 전용 기준 경로로 넘기고, private·restricted 경로와 겹치면 거부한다.
