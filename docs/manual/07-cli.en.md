@@ -2,7 +2,24 @@
 
 ## Command line (CLI)
 
-**Work kind** next to the web office input (auto, simple, research) decides whether this request goes to CP1 and CP2 when the research lane is on. If auto, the [intake rules](../research_protocol.en.md) decide, and research can only be sent to the team (CSO). Whatever you do in the web office can also be done on the command line. Choose the config with `LABHQ_CONFIG` (or `--instance <name>`).
+### Codex harness preview
+
+New configurations enable `harness.enabled`. Existing files without it retain team mode.
+Automatic requests use `researcher` before team intake. Choose `route=team` or explicit research for team checkpoints.
+Direct assignments, plan-only requests and WSL selection keep their own routes.
+
+- `labhq -c config/labhq.yaml run "Review this hypothesis"` runs locally and audits the report in a separate read-only session.
+- `labhq -c config/labhq.yaml audit report.md --prompt "Check totals"` sends the UTF-8 report to Codex for review only.
+- Both accept `--json`. Unresolved findings or invalid audits return a nonzero status.
+- For automatic requests and local `run`, the audit gets read-only access to the researcher’s workspace and a list of collected files. It reviews HPC results on the PC without submitting another job.
+- Repairs resume the original session. Set `harness.max_repairs` from 0 to 3 (default 1). Zero still audits.
+- Follow-ups on automatic requests resume the researcher session that wrote the latest report.
+- When the request budget runs out, local `run` stops before the next audit or repair and prints the latest report and workspace path. A turn with unknown cost counts against the budget at its full cap.
+- Local commands have no gateway budget cards, HPC or MCP tools. Use only material approved for the model.
+
+### Team mode
+
+In team mode, **Work kind** next to the web office input (auto, simple, research) decides whether this request goes to CP1 and CP2 when the research lane is on. If auto, the [intake rules](../research_protocol.en.md) decide, and research can only be sent to the team (CSO). Whatever you do in the web office can also be done on the command line. Choose the config with `LABHQ_CONFIG` (or `--instance <name>`).
 
 ```bash
 labhq send "Find the cell types with high CD276 in public lung adenocarcinoma scRNA-seq, through QC"   # CSO orchestration

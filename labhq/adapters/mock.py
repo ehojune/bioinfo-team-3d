@@ -215,6 +215,8 @@ class MockAdapter(AgentAdapter):
             verdict = "out" if "[out-of-scope]" in request else "borderline" if "[borderline]" in request else "in"
             structured = {"scope": {"verdict": verdict, "reason": f"mock: {verdict} of lab scope"},
                           "clarifying_questions": questions, "steps": steps, "recruit": recruit, "notes": "mock plan"}
+        elif kind == "direct" and _is_schema(t, "verdict", "feedback"):
+            structured = {"verdict": "pass", "feedback": ""}
         elif kind == "review" and _is_schema(t, "verdict", "issues") and not _is_schema(t, "scores"):
             structured = {"verdict": "accept", "issues": []}  # the research lane's one review after CP2 (no scores)
         elif kind == "review":
@@ -243,7 +245,7 @@ class MockAdapter(AgentAdapter):
         # steer only by this agent's own instruction, not by the overall request quoted in the prompt
         # Real engines retain the instruction in their session; mock uses the step metadata.
         own = (t.meta.get("instruction", t.prompt.split("Your step", 1)[-1]) if kind == "step" else
-               t.prompt if kind == "direct" else "")
+               t.prompt if kind == "direct" and not ctx.read_only else "")
         ask_target = None
         match = re.search(r"\[ask:(cso|facilities|colleague:[A-Za-z0-9_.-]+)\]", own)
         if match:

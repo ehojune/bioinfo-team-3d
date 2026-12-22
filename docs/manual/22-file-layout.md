@@ -22,7 +22,7 @@ labhq/
   vocab/        output_types.yaml (125개 key) · topic_checklists.yaml (45개 분야·135항목) ·
                 edam_subset.yaml · public_resources.tsv · declare · topic_checklists
   skills/       내장 작성·도해 스킬 플러그인 (humanizer · graphical-abstract)
-agents/core/*.yaml       기본 역할 13개 (Claude Code 8·Codex 5, bioinfo-agent 포함)
+agents/core/*.yaml       기본 역할 14개 (Claude Code 8·Codex 6, bioinfo-agent 포함)
 agents/contract/         파견직 계약서 (+ 템플릿, 호스팅 AlphaGenome 예시)
 config/labhq.example.yaml
 scripts/                 publish_github.sh · check_public.sh · integrations.py · vocab_tables.py · patch_notes.py

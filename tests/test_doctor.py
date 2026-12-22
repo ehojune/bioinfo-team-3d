@@ -858,3 +858,18 @@ def test_collect_reports_mcp_and_alphagenome_atlas_rows(tmp_path):
     names = [row["name"] for row in doctor.collect(_settings(tmp_path), dry_run=True)["checks"]]
     assert names.count("mcp") == 1
     assert names.count("AlphaGenome Atlas") == 1
+
+
+def test_harness_checks_only_researcher_without_claude(tmp_path, monkeypatch):
+    settings = _settings(tmp_path)
+    settings.harness.enabled = True
+    folder = Path(settings.runner.agents_dir) / "core"
+    (folder / "researcher.yaml").write_text(
+        "id: researcher\nname: Researcher\nrole: test\nengine: codex\n", encoding="utf-8")
+    monkeypatch.setattr(doctor, "_adapter_check", lambda settings, agent: None)
+    rows = doctor.collect(settings, dry_run=True)["checks"]
+    assert {row["name"] for row in rows if row["group"] == "engine"} == {"codex"}
+    assert any(row["name"] == "researcher" and row["group"] == "staff" for row in rows)
+    settings.harness.agent_id = "missing"
+    assert any(row["name"] == "harness" and row["status"] == "fail"
+               for row in doctor.collect(settings, dry_run=True)["checks"])

@@ -333,11 +333,14 @@ def _init_settings(tmp_path: Path) -> Settings:
     return s
 
 
-async def _run_default_init_request(tmp_path, text, *, status="done", work_kind="auto"):
+async def _run_default_init_request(tmp_path, text, *, status="done", work_kind="auto", harness=False):
     """Run one request through the gateway and a mock runner under the init config; return (request, event order, seen, hub).
 
     The request must end in `status`; a failed request is asserted by the caller."""
     s = _init_settings(tmp_path)
+    assert s.harness.enabled
+    if not harness:  # Exercise the legacy team DAG and research checkpoints.
+        s.harness.enabled = False
     assert s.research.enabled and s.research.evidence_checkpoint  # what init turns on
     app = create_app(s)
     hub = app.state.hub
@@ -382,6 +385,13 @@ async def _run_default_init_request(tmp_path, text, *, status="done", work_kind=
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def test_default_init_harness_audits_researcher(tmp_path):
+    request, _, _, _ = await _run_default_init_request(tmp_path, "check [artifact]", harness=True)
+    assert list(request["results"]) == ["run", "audit_1"]
+    assert request["results"]["run"]["outputs"]
+    assert request["results"]["audit_1"]["structured"]["verdict"] == "pass"
 
 
 def _every_claim_is_cited(request):

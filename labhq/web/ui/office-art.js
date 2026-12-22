@@ -8,7 +8,7 @@ const SELECTED = {
 };
 
 const PALETTE = {
-  penguin:['#657780','#F3E7D6'], bear:['#AB8568','#F3E7D6'], squirrel:['#CE925F','#FAE8D2'],
+  rabbit:['#B9A7A2','#FFF1E6'], penguin:['#657780','#F3E7D6'], bear:['#AB8568','#F3E7D6'], squirrel:['#CE925F','#FAE8D2'],
   turtle:['#96AD7D','#E6EACD'], capybara:['#B38B6D','#F3E7D6'], beaver:['#AA8265','#F3E7D6'], lion:['#C99A52','#F3E7D6'], otter:['#AD907B','#F3E7D6'],
   hamster:['#C7A185','#FAE8D2'], chick:['#E5BF69','#FFF3CC'], neutral:['#A4ADB1','#F0F1ED'],
 };
@@ -27,7 +27,7 @@ const PROPS = {
   businesscard:'<rect x="83" y="108" width="39" height="27" rx="4"/><circle cx="94" cy="119" r="4"/><path d="M102 117h13M102 123h10M89 130h27"/>',
 };
 const ROLES = {chief_of_staff:'clipboard',cso:'clipboard',sci_reviewer:'checklist',biologist:'leaf',
-  lit_scout:'book','bioinfo-agent':'laptop',data_steward:'folder',analyst:'laptop',engineer:'wrench',
+  researcher:'book',lit_scout:'book','bioinfo-agent':'laptop',data_steward:'folder',analyst:'laptop',engineer:'wrench',
   qc_reviewer:'magnifier',recruiter:'businesscard',editor:'pen',solo:'checklist',facilities:'tools'};
 export function officeCharacter(a, resolved) {
   // The facilities roster supplies hamster. Also cover its first pre-roster avatar.
@@ -42,6 +42,7 @@ function companion(kind) {
   const [fur,pale]=PALETTE[kind] || PALETTE.neutral;
   const roundEars=['bear','beaver','lion','otter','hamster','neutral'].includes(kind);
   const ears=kind==='capybara' ? '<circle cx="50" cy="39" r="9"/><circle cx="110" cy="39" r="9"/>'
+    : kind==='rabbit' ? '<ellipse cx="60" cy="27" rx="10" ry="24"/><ellipse cx="100" cy="27" rx="10" ry="24"/>'
     : roundEars ? '<circle cx="47" cy="38" r="13"/><circle cx="113" cy="38" r="13"/>'
     : kind==='squirrel' ? '<path d="m43 48 2-27 23 18m24 0 23-18 2 27"/>' : '';
   const tail=kind==='squirrel' ? '<path d="M49 136C7 132 13 74 34 85s-1 31 23 34Z"/>'

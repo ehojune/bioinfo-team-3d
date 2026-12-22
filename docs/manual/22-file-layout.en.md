@@ -22,7 +22,7 @@ labhq/
   vocab/        output_types.yaml (125 keys) · topic_checklists.yaml (45 fields, 135 items) ·
                 edam_subset.yaml · public_resources.tsv · declare · topic_checklists
   skills/       built-in writing and diagram skill plugins (humanizer, graphical-abstract)
-agents/core/*.yaml       13 default roles (8 Claude Code, 5 Codex, including bioinfo-agent)
+agents/core/*.yaml       14 default roles (8 Claude Code, 6 Codex, including bioinfo-agent)
 agents/contract/         contract-staff contracts (+ template, hosted AlphaGenome example)
 config/labhq.example.yaml
 scripts/                 publish_github.sh · check_public.sh · integrations.py · vocab_tables.py · patch_notes.py

@@ -2,7 +2,7 @@
 
 <!-- badges:start -->
 [![Claude Code: 직원 8명 · opus/sonnet](https://img.shields.io/static/v1?label=Claude%20Code&message=%EC%A7%81%EC%9B%90%208%EB%AA%85%20%C2%B7%20opus%2Fsonnet&color=D97757&logo=claude)](https://code.claude.com/docs/en/overview)
-[![Codex: 직원 5명 · gpt-6-astra/gpt-6-luna/gpt-6.1-sol](https://img.shields.io/static/v1?label=Codex&message=%EC%A7%81%EC%9B%90%205%EB%AA%85%20%C2%B7%20gpt-6-astra%2Fgpt-6-luna%2Fgpt-6.1-sol&color=10A37F)](https://github.com/openai/codex)
+[![Codex: 직원 6명 · gpt-6-astra/gpt-6-luna/gpt-6.1-sol](https://img.shields.io/static/v1?label=Codex&message=%EC%A7%81%EC%9B%90%206%EB%AA%85%20%C2%B7%20gpt-6-astra%2Fgpt-6-luna%2Fgpt-6.1-sol&color=10A37F)](https://github.com/openai/codex)
 [![SGE: HPC scheduler](https://img.shields.io/static/v1?label=SGE&message=HPC%20scheduler&color=2F6F9F)](docs/manual.md#설정-포인트)
 [![PBS: HPC scheduler](https://img.shields.io/static/v1?label=PBS&message=HPC%20scheduler&color=2F6F9F)](docs/manual.md#설정-포인트)
 [![SLURM: HPC scheduler](https://img.shields.io/static/v1?label=SLURM&message=HPC%20scheduler&color=2F6F9F)](docs/manual.md#설정-포인트)
@@ -38,11 +38,16 @@ labhq는 Claude Code와 Codex를 **연구소 직원**처럼 부리는 바이오�
 mock 데모(`labhq demo --web`)입니다. 약 13초 영상에 계획·직원 작업·카드 승인·보고서가 이어집니다.
 정지 화면: [2.5D](docs/media/office-25d.png) · [3D](docs/media/office-3d.png)
 
+**이 브랜치의 Codex 전용 미리보기**
+`labhq init`과 Codex 로그인 후 `labhq -c config/labhq.yaml run "근거를 요약해 줘"`로 실행하거나
+`labhq -c config/labhq.yaml audit report.md`로 보고서를 검토합니다.
+두 명령은 Claude나 별도 데몬 없이 동작합니다. [CLI와 팀 모드](docs/manual/07-cli.md)
+
 ## 어떻게 일하나
 
 ![요청이 흐르는 길: PI 요청 → 브리핑 → CSO 계획 → 직원 단계 → 과학 리뷰 → 최종 보고서. 아래는 PI 결정함 카드가 끼는 자리](docs/media/request-flow.svg)
 
-- 기본 역할 설정은 13개(Claude Code 8개·Codex 5개)입니다. 엔진·모델·도구는 [직원 YAML](agents/core/)이 기준이며, 로컬 단독 직원과 파견직은 별도입니다.
+- 기본 역할 설정은 14개(Claude Code 8개·Codex 6개)입니다. 엔진·모델·도구는 [직원 YAML](agents/core/)이 기준이며, 로컬 단독 직원과 파견직은 별도입니다.
 - 반복·정형 분석은 [bioinfo-agent](https://github.com/ehojune/bioinfo-agent) 직원이 맡습니다. 분석에 맞는 nf-core Nextflow 파이프라인과 자원 계획을 내고 승인 뒤 실행·MultiQC 판정을 맡는 Claude Code 에이전트입니다.
 - 팀에 없는 방법이 필요하면 논문·코드를 [Paper2Agent](https://github.com/jmiao24/Paper2Agent)로 바꿔 **파견직**으로 채용합니다. v1.0에서는 기본으로 꺼져 있고 `recruit.enabled: true`로 켭니다.
 - HPC(SGE·PBS·Slurm)에 잡을 내면 직원 세션은 잡이 끝날 때까지 쉬었다가 같은 세션으로 이어 갑니다. 채용 뒤 담당자가 HPC 실행 조건에 맞지 않으면 계획 승인(CP1)과 처리 단계 실행 전에 중단합니다.
@@ -211,7 +216,7 @@ PC를 다시 켜도 저장소 폴더에서 같은 `up`·`open` 명령을 씁니�
 
 - HPC 제출, 위험한 셸 명령, 작업 폴더 밖 쓰기, 예산 초과, 파견직 채용은 PI가 정합니다.
 - 통제(DUA) 데이터 원본은 파일 도구로 열지 않고 HPC 잡 안에서만 다룹니다.
-- 직원은 PI 계정으로 돌지만 `~/.ssh`·브라우저 프로필 같은 개인 경로는 가립니다. 이 차단은 Claude 직원에게 세 겹으로 걸립니다. Codex 직원(기본 13개 역할 중 5개)은 Windows elevated sandbox에서 sandbox 읽기 거부와 지침을, 그 밖 환경에서는 지침만 받습니다. 경로 가드는 sandbox가 아니어서 작정한 직원까지 막지는 못합니다.
+- 직원은 PI 계정으로 돌지만 `~/.ssh`·브라우저 프로필 같은 개인 경로는 가립니다. 이 차단은 Claude 직원에게 세 겹으로 걸립니다. Codex 직원(기본 14개 역할 중 6개)은 Windows elevated sandbox에서 sandbox 읽기 거부와 지침을, 그 밖 환경에서는 지침만 받습니다. 경로 가드는 sandbox가 아니어서 작정한 직원까지 막지는 못합니다.
 
 자세한 기준은 [안전 장치](docs/manual.md#안전-장치)에 있습니다.
 

@@ -2,6 +2,10 @@
 
 ## Installation and first setup
 
+**Branch preview.** For local [run and audit](07-cli.en.md), install Codex and sign in with the staff account.
+New `labhq init` configurations use the Codex researcher by default. Claude Code and its plugins are optional for this route.
+Set `harness.enabled: false` to restore team intake and check all staff with `labhq doctor`.
+
 
 **Process boundary (#666):** It is off by default and refuses requests through the embedding Python API as unsupported. Actual OS protection and authenticated cleanup remain unverified.
 

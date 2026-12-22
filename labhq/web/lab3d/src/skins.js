@@ -5,6 +5,7 @@ import { ROSTER, STATES, makeCharacter, animateCharacter } from './characters.js
 
 // JSON literals keep this single selection manifest readable by offline tests.
 export const SKINS = [
+  {"id":"researcher","type":"procedural"},
   {"id":"cso","type":"procedural"},
   {"id":"chief_of_staff","type":"procedural"},
   {"id":"biologist","type":"procedural"},

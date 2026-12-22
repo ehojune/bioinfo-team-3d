@@ -2,7 +2,7 @@
 
 <!-- badges:start -->
 [![Claude Code: 8 staff · opus/sonnet](https://img.shields.io/static/v1?label=Claude%20Code&message=8%20staff%20%C2%B7%20opus%2Fsonnet&color=D97757&logo=claude)](https://code.claude.com/docs/en/overview)
-[![Codex: 5 staff · gpt-6-astra/gpt-6-luna/gpt-6.1-sol](https://img.shields.io/static/v1?label=Codex&message=5%20staff%20%C2%B7%20gpt-6-astra%2Fgpt-6-luna%2Fgpt-6.1-sol&color=10A37F)](https://github.com/openai/codex)
+[![Codex: 6 staff · gpt-6-astra/gpt-6-luna/gpt-6.1-sol](https://img.shields.io/static/v1?label=Codex&message=6%20staff%20%C2%B7%20gpt-6-astra%2Fgpt-6-luna%2Fgpt-6.1-sol&color=10A37F)](https://github.com/openai/codex)
 [![SGE: HPC scheduler](https://img.shields.io/static/v1?label=SGE&message=HPC%20scheduler&color=2F6F9F)](docs/manual.md#설정-포인트)
 [![PBS: HPC scheduler](https://img.shields.io/static/v1?label=PBS&message=HPC%20scheduler&color=2F6F9F)](docs/manual.md#설정-포인트)
 [![SLURM: HPC scheduler](https://img.shields.io/static/v1?label=SLURM&message=HPC%20scheduler&color=2F6F9F)](docs/manual.md#설정-포인트)
@@ -40,11 +40,16 @@ The project began by taking inspiration from the research-team structure of [The
 The mock demo (`labhq demo --web`): in about 13 seconds one request goes through the CSO plan, staff work, a decision card, and the report.
 Still frames: [2.5D](docs/media/office-25d.png) · [3D](docs/media/office-3d.png)
 
+**Codex-only preview in this branch.** After `labhq init` and Codex login, try
+`labhq -c config/labhq.yaml run "Summarize the evidence"` or
+`labhq -c config/labhq.yaml audit report.md`. Neither command needs Claude, a gateway or a running daemon.
+[CLI and team mode](docs/manual/07-cli.en.md)
+
 ## How it works
 
 ![How a request flows: PI request → briefing → CSO plan → staff steps → science review → final report. Below, where PI decision inbox cards come in](docs/media/en/request-flow.svg)
 
-- The default roster defines 13 roles: 8 on Claude Code and 5 on Codex. [Staff YAML](agents/core/) is the source for engines, models, and tools; local solo staff and contractors are separate.
+- The default roster defines 14 roles: 8 on Claude Code and 6 on Codex. [Staff YAML](agents/core/) is the source for engines, models, and tools; local solo staff and contractors are separate.
 - Routine, well-defined analyses go to the [bioinfo-agent](https://github.com/ehojune/bioinfo-agent) staff member. It is a Claude Code agent that proposes a matching nf-core Nextflow pipeline and resource plan, and after approval runs it and returns a MultiQC QC verdict.
 - If the team lacks a method, a paper or its code is turned into an agent with [Paper2Agent](https://github.com/jmiao24/Paper2Agent) and hired as a **contractor**. In v1.0 this is off by default; `recruit.enabled: true` turns it on.
 - When a job is submitted to HPC (SGE, PBS, Slurm), the staff session rests until the job ends, then resumes the same session. If recruitment assigns ineligible staff to HPC work, the request stops before plan approval (CP1) and processing steps.
@@ -211,7 +216,7 @@ You can link your own LLM-wiki folder as a read-only reference with `labhq wiki 
 
 - The PI decides on HPC submission, risky shell commands, writes outside the work folder, budget overruns, and contractor hiring.
 - Original controlled-access (DUA) data is never opened with file tools; it is handled only inside HPC jobs.
-- Staff run under the PI's account, but personal paths such as `~/.ssh` and browser profiles are hidden. Claude staff have three layers of path checks. Codex staff (5 of the default 13 roles) receive sandbox read denials and guidance on Windows elevated sandbox, and guidance alone elsewhere. The path guard is not a sandbox, so it cannot stop a staff member that is determined.
+- Staff run under the PI's account, but personal paths such as `~/.ssh` and browser profiles are hidden. Claude staff have three layers of path checks. Codex staff (6 of the default 14 roles) receive sandbox read denials and guidance on Windows elevated sandbox, and guidance alone elsewhere. The path guard is not a sandbox, so it cannot stop a staff member that is determined.
 
 Details are in [Safety measures](docs/manual.en.md#safety-measures).
 

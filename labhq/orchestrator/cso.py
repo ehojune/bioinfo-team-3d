@@ -3805,7 +3805,10 @@ class Orchestrator:
         if refusal:  # the same workspace and session, with an engine that would not keep it read-only
             await refuse(refusal, "refused_read_only")
             return
-        if direct:
+        if direct and req.get("harness") and req.get("followup_agent_id") == agent:
+            # The last ledger entry can be an independent audit by the same agent.
+            session_id, workdir = req.get("harness_session_id"), req.get("harness_workdir")
+        elif direct:
             session_id, workdir = self._last_agent_session(rid, agent)
         else:
             session_id, workdir = req.get("cso_session_id"), req.get("cso_workdir")
@@ -3951,7 +3954,17 @@ class Orchestrator:
         task = self._with_research_round(self._with_request_identity(task))
         rid = task.request_id or ""
         request_row = self.hub.requests.get(rid) or {}
-        location = step_execution.task_location(request_row, task)
+        if task.meta.get("harness_turn") and task.resume_session_id:
+            origin = self._session_origin(rid, task.agent_id, task.resume_session_id)
+            if origin:
+                task = task.model_copy(update={"meta": {**task.meta, "session_runner": origin}})
+        # Keep direct checkpoints for recovery, but review collected files on the producer's PC.
+        audit_source = task.meta.get("audit_source_task") if is_read_only_task(task.meta) else None
+        if audit_source and (store := getattr(self.hub, "store", None)) is not None:
+            producer = store.get("task", audit_source) or {}
+            if producer.get("request_id") == rid and producer.get("runner_id"):
+                task = task.model_copy(update={"meta": {**task.meta, "session_runner": producer["runner_id"]}})
+        location = None if audit_source else step_execution.task_location(request_row, task)
         task = step_execution.isolate_hpc_task(task, request_row)
         if location and not step_execution.mixed_hpc(location):
             if location.get("mode") == "hpc" and not await self._hpc_input_gate(rid):
@@ -7352,6 +7365,23 @@ class Orchestrator:
                      (req.get("project_dirs") or reference_meta(req).get("reference_dirs"))))
                     and not await self._choose_execution(rid)):
                 return  # saved input compatibility precedes briefing, precedent and every local model turn
+            if req.get("harness") and not req.get("research_contract"):
+                from .harness import run_harness
+
+                if not await self._choose_execution(rid):
+                    return
+                await self._plan_clarification(rid, {})
+                config = req["harness"]
+                base = Task(agent_id=config["agent_id"], request_id=rid, prompt=text,
+                            budget_usd=req.get("budget_usd"),
+                            meta={**refs, "title": text[:100], "project_dirs": req.get("project_dirs", [])})
+                result, results, error = await run_harness(base, self.run_step, config["max_repairs"])
+                req.update(followup_agent_id=config["agent_id"], harness_session_id=result.session_id,
+                           harness_workdir=result.workdir)
+                error = self.budget_denials.get(rid) or error
+                await self._finish(rid, result.text, results, ok=not error, error=error,
+                                   preserve_report=bool(result.text.strip()))
+                return
             research_pilot = bool(self.hub.s.research.enabled)
             intake = (classify_intake(req["text"], req.get("work_kind", "auto"),
                                       scope_status=req.get("scope_status", "in_scope"), mode=req["mode"])

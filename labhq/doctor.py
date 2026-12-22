@@ -1058,14 +1058,20 @@ def collect(settings: Settings, *, requested_config: str | None = None, network:
 
     try:
         agents = _roster(settings)
+        if settings.harness.enabled:
+            agents = [a for a in agents if a.id == settings.harness.agent_id or
+                      (a.id == "facilities" and settings.runner.facilities_support == "required")]
+            if not any(a.id == settings.harness.agent_id for a in agents):
+                rows.append(_row("staff", "harness", "fail", "Missing harness researcher",
+                                 "Check harness.agent_id and runner.agents_dir."))
     except (OSError, ValueError, yaml.YAMLError) as exc:
         agents = []
         rows.append(_row("staff", "roster", "fail", type(exc).__name__, "Fix the agent YAML files."))
     if not agents:
         rows.append(_row("staff", "roster", "fail" if require_roster else "warn",
                          "no active agents found", "Set runner.agents_dir."))
-    paper_row = (_paper2agent_row(settings, agents, fix=fix and not dry_run) if require_paper2agent else
-                 _row("staff", "paper2agent", "skip", "installation deferred during init", "labhq doctor --fix"))
+    paper_row = (_paper2agent_row(settings, agents, fix=fix and not dry_run) if require_paper2agent and not settings.harness.enabled else
+                 _row("staff", "paper2agent", "skip", "installation deferred during init or harness mode", "labhq doctor --fix"))
     forced = None
     invalid_force = False
     if settings.runner.force_engine:

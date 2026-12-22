@@ -12,7 +12,7 @@ const css=()=>fs.readFileSync(path.join(web,'ui/office.css'),'utf8');
 test('every roster animal has a full body and its own role prop, including facilities and contractors',async()=>{
   const ui=await load();
   const expected={chief_of_staff:['penguin','clipboard'],cso:['owl','clipboard'],biologist:['bear','leaf'],
-    data_steward:['squirrel','folder'],lit_scout:['fox','book'],analyst:['raccoon','laptop'],
+    researcher:['rabbit','book'],data_steward:['squirrel','folder'],lit_scout:['fox','book'],analyst:['raccoon','laptop'],
     engineer:['octopus','wrench'],qc_reviewer:['hedgehog','magnifier'],sci_reviewer:['turtle','checklist'],
     recruiter:['capybara','businesscard'],editor:['beaver','pen'],solo:['lion','checklist'],'bioinfo-agent':['otter','laptop'],facilities:['hamster','tools'],c_demo:['chick','badge']};
   for(const [id,[kind,prop]] of Object.entries(expected)){
