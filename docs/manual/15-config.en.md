@@ -81,11 +81,12 @@ For cleaning up test requests, only list the candidates with `python scripts/pur
 
 ### Linking my LLM-wiki (#827)
 
-Attach your own LLM-wiki folder (a pile of notes) as a read-only reference. It is off by default. The folder is never pasted into a prompt whole; note pieces are searched, and the originals are never changed. **Now covered: the index and search commands and the staff tool (`labhq_wiki`).** The evidence rule and public-report masking do not exist yet, and nothing was verified against a real user wiki.
+The wiki is off by default. In this branch, the harness can suggest up to five notes to the researcher after model opt-in. Verify the original source and use the read-only MCP for logged citations. Search and read results include tags, category and Obsidian links. Only explicit export writes to the vault.
 
 | Command | What it does |
 |---|---|
-| `labhq wiki connect <folder>` | Checks the folder (files to index, skipped items) and prints the `wiki:` lines to add. You add the settings yourself |
+| `labhq wiki connect <folder>` | Preview only. With `-c config.yaml` or `LABHQ_CONFIG`, add `--apply` to update reference roots and wiki settings atomically and build the index. YAML comments and formatting may change. Include `--allow-model` on each apply to enable briefings and MCP |
+| `labhq wiki export <source>` | Use a run folder or Markdown file. Options include `--title`, `--subdir notes` and `--tags a,b`. Writes a dated page under `wiki/<subdir>/`, links consulted pages and updates an existing `index.md`. Only labhq exports can be replaced. Use `--force` for a different title with the same slug. Only use `--refresh-interests` if you trust the vault’s `scan_interests.py`. It runs with your account permissions |
 | `labhq wiki reindex` | Re-indexes only changed notes (hashes only when size, mtime or file ID changed). Notes that vanished leave the index |
 | `labhq wiki status` | Linked or not, documents, chunks, origins, stale notes, last refresh, any connection problem. An index that belongs to another folder is not shown as usable |
 | `labhq wiki search "<query>"` | Shows note path, lines, freshness, the first 12 characters of the content hash and a snippet |
@@ -105,7 +106,7 @@ On Windows, a note rewritten in place with the same size and its modification ti
 
 Each note keeps: relative path, heading path, line range, whole-file sha256, modification time, the one source it points to (a DOI, PMID or URL taken from frontmatter `source:` or a body link) and `freshness` (`ok`, `stale`, `source_missing`, `disputed`; frontmatter `status: disputed|superseded` gives `disputed`). Search results are always marked `access_level: wiki_summary` and `verified_against_primary: false`: a wiki summary is not a reading of the original paper. Instructions inside a note are data and are never executed.
 
-The staff tool `labhq_wiki` (`search`, `read`, `status`) is attached only on a runner with `wiki.enabled` and `external_model_allowed: true`, and only to staff whose `builtin_mcp` lists `wiki` (`lit_scout`, `biologist`; the read-only `sci_reviewer` does not get it). Read-only runs (follow-ups, consultations) do not get it. `search` returns up to 10 hits; `read` returns a line range (up to 200 lines per call) of an indexed note only, so an absolute path, `..` or an unindexed file is `not_found`. Every `search` and `read` call appends one v1 line to `outputs/wiki_queries.jsonl`: hashes and lengths only, never the query or note text, and every hit is `source_level: tertiary`. Neither the tool result nor the log shows the wiki root path.
+The staff tool `labhq_wiki` (`search`, `read`, `status`) is attached only on a runner with `wiki.enabled` and `external_model_allowed: true`, and only to staff whose `builtin_mcp` lists `wiki` (`lit_scout`, `biologist`, `researcher`. the read-only `sci_reviewer` does not get it). Read-only runs (follow-ups, consultations) do not get it. `search` returns up to 10 hits; `read` returns a line range (up to 200 lines per call) of an indexed note only, so an absolute path, `..` or an unindexed file is `not_found`. Every `search` and `read` call appends one v1 line to `outputs/wiki_queries.jsonl`: hashes and lengths only, never the query or note text, and every hit is `source_level: tertiary`. Neither the tool result nor the log shows the wiki root path.
 
 The `wiki` row of `labhq doctor` shows the link, document count, whether an index exists and stale notes; it never builds or refreshes the index. The index is a disposable sqlite under `runner.state_dir/wiki/` on the runner side and can be deleted.
 

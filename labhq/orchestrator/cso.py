@@ -7375,7 +7375,13 @@ class Orchestrator:
                 base = Task(agent_id=config["agent_id"], request_id=rid, prompt=text,
                             budget_usd=req.get("budget_usd"),
                             meta={**refs, "title": text[:100], "project_dirs": req.get("project_dirs", [])})
-                result, results, error = await run_harness(base, self.run_step, config["max_repairs"])
+                from ..wiki.briefing import build_wiki_briefing
+
+                briefing = await asyncio.to_thread(build_wiki_briefing, self.hub.s, text)
+                if briefing and wiki_exposure.after_wiki_dispatch(req):
+                    await self.hub.aupdate_request(rid, lambda r: r.update(wiki_exposure=wiki_exposure.POSSIBLE))
+                result, results, error = await run_harness(base, self.run_step, config["max_repairs"],
+                                                           briefing=briefing)
                 req.update(followup_agent_id=config["agent_id"], harness_session_id=result.session_id,
                            harness_workdir=result.workdir)
                 error = self.budget_denials.get(rid) or error

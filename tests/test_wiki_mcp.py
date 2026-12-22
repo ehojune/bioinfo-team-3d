@@ -119,7 +119,7 @@ def test_the_tool_attaches_only_with_the_opt_in(tmp_path, allowed, attached):
 
 
 def test_the_three_staff_carry_the_tool():
-    for name in ("lit_scout", "biologist"):  # sci_reviewer is read-only: the runner strips its builtin MCP
+    for name in ("lit_scout", "biologist", "researcher"):  # sci_reviewer is read-only: the runner strips its builtin MCP
         text = (Path(__file__).parent.parent / "agents" / "core" / f"{name}.yaml").read_text(encoding="utf-8")
         assert re.search(r"^builtin_mcp:.*\bwiki\b", text, re.M), name
 

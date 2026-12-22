@@ -34,10 +34,10 @@ def audit_task(base, report, number=1, *, result=None):
                       "harness_turn": turn, "agent_overrides": dict(READ_ONLY_OVERRIDES)})
 
 
-async def run_harness(base, dispatch, max_repairs):
+async def run_harness(base, dispatch, max_repairs, *, briefing=""):
     results = {}
     meta = {**base.meta, "kind": "direct", "step_id": "harness", "revision": 0}
-    task = base.model_copy(update={"meta": {**meta, "harness_turn": "run"}})
+    task = base.model_copy(update={"prompt": briefing + base.prompt, "meta": {**meta, "harness_turn": "run"}})
     previous = None
     for number in range(1, max_repairs + 2):
         result = await dispatch(task)

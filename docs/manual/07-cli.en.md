@@ -15,7 +15,9 @@ Direct assignments, plan-only requests and WSL selection keep their own routes.
 - Repairs resume the original session. Set `harness.max_repairs` from 0 to 3 (default 1). Zero still audits.
 - Follow-ups on automatic requests resume the researcher session that wrote the latest report.
 - When the request budget runs out, local `run` stops before the next audit or repair and prints the latest report and workspace path. A turn with unknown cost counts against the budget at its full cap.
-- Local commands have no gateway budget cards, HPC or MCP tools. Use only material approved for the model.
+- Local runs have no gateway budget cards or HPC. In this branch, the researcher can use the read-only wiki MCP with explicit model permission.
+- `labhq run "Review this hypothesis" --export-wiki` exports only after a passing audit. The path goes to stderr so `--json` stays machine-readable.
+- `labhq audit report.md` gives the reviewer read-only access to the report folder for relative citations. Use a dedicated folder outside private and restricted paths.
 
 ### Team mode
 
