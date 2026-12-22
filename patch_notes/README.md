@@ -14,6 +14,7 @@ PR로 들어온 변경은 스쿼시 머지라 개별 커밋이 main에 남지 �
 
 | 시간 | 커밋 | 주요 변경사항 |
 |---|---|---|
+| 17:00 | [`fe5e9c3`](https://github.com/ehojune/bioinfo-team-3d/pull/1545/commits/fe5e9c3) | **Windows 비대화형 Codex 실행에서 읽기 전용 wiki MCP 조회와 산출물 폴더 접근이 되도록 고쳤습니다.**<br>labhq_wiki MCP 설정에 default_tools_approval_mode="approve"를 추가하고 Windows에서 mkdir(mode=0o700)가 상위 ACL 상속을 끊지 않게 POSIX에서만 적용한다. |
 | 16:51 | [`9627e31`](https://github.com/ehojune/bioinfo-team-3d/pull/1544/commits/9627e31) | **멀티에이전트·웹 UI를 보관 태그로 옮기고 초경량 Codex 단일 하네스와 llm-wiki CLI(v2.0)로 재정비했습니다.**<br>기존 전체 코드를 v1-multiagent-archive 태그에 보존하고 labhq/ Python을 98,770줄에서 3,000줄로, 테스트를 155,280줄에서 1,010줄로 줄였다. 핵심 명령 6개(init, doctor, verify, run, audit, wiki)와 경로 가드, Karpathy llm-wiki 양방향 연동을 유지했다. |
 | 16:22 | [`771cde7`](https://github.com/ehojune/bioinfo-team-3d/pull/1543/commits/771cde7) | **저장된 실행 보고서를 검토할 때 인용 경로 기준을 실행 폴더로 맞췄습니다.**<br>labhq audit이 outputs/ 아래 보고서를 받을 때 실행 루트 폴더를 검사해 읽기 전용 기준 경로로 넘기고, private·restricted 경로와 겹치면 거부한다. |
 | 16:05 | [`1b5d70f`](https://github.com/ehojune/bioinfo-team-3d/pull/1543/commits/1b5d70f) | **개인 LLM-wiki에서 관련 노트를 자동 참고하고 감사 통과 결과를 노트로 안전하게 되돌려 남길 수 있습니다.**<br>wiki 색인에 Karpathy frontmatter와 wikilink 추출을 더하고 connect --apply, 자동 브리핑, 로컬 run의 읽기 전용 labhq_wiki MCP, wiki export 및 run --export-wiki를 추가했다. 독립 audit 명령도 보고서 부모 폴더를 읽기 전용으로 전달한다. |
