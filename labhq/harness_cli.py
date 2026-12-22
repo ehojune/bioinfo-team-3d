@@ -12,7 +12,7 @@ from .models import Task, TaskResult, new_id
 from .orchestrator.harness import audit_task, run_harness, valid_verdict
 from .runner.daemon import Runner
 from .wiki.briefing import build_wiki_briefing, model_allowed
-from .wiki.export import export_to_wiki, report_path
+from .wiki.export import check_report_dir, export_to_wiki, report_path
 
 
 def add_commands(sub):
@@ -77,11 +77,16 @@ async def execute(settings, args):
     report = None
     if args.cmd == "audit":
         path = report_path(settings, args.report)
-        parent = str(path.parent)
-        settings.runner.reference_roots.append(parent)
-        base.meta.update(source_workdir=parent, upstream_dirs=[parent], reference_dirs=[parent])
+        root = path.parent
+        if root.name == "outputs":
+            root = root.parent
+            check_report_dir(settings, root)
+        workdir = str(root)
+        settings.runner.reference_roots.append(workdir)
+        base.meta.update(source_workdir=workdir, upstream_dirs=[workdir], reference_dirs=[workdir])
         base.prompt += "\nRead-only artifacts. Resolve citations relative to workdir.\n" + json.dumps(
-            {"report": str(path), "workdir": parent, "outputs": [path.name]}, ensure_ascii=False)
+            {"report": str(path), "workdir": workdir, "outputs": [path.relative_to(root).as_posix()]},
+            ensure_ascii=False)
         report = path.read_text(encoding="utf-8")
         if not report.strip():
             raise ValueError("Empty report")

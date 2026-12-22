@@ -19,13 +19,20 @@ from . import plain_root, walker
 from .index import _frontmatter
 
 
+def check_report_dir(settings, folder):
+    guard_test_path(folder)
+    if (overlaps_restricted(str(folder), settings)
+            or any(folder.is_relative_to(p) or Path(p).is_relative_to(folder)
+                   for p in resolve_private_paths(settings).paths)):
+        raise ValueError("Report folder must be outside private and restricted paths")
+
+
 def report_path(settings, source):
     path = Path(source).resolve(strict=True)
     guard_test_path(path)
-    if (not path.is_file() or credential_path(str(path)) or overlaps_restricted(str(path.parent), settings)
-            or any(path.parent.is_relative_to(p) or Path(p).is_relative_to(path.parent)
-                   for p in resolve_private_paths(settings).paths)):
+    if not path.is_file() or credential_path(str(path)):
         raise ValueError("Report folder must be outside private and restricted paths")
+    check_report_dir(settings, path.parent)
     return path
 
 

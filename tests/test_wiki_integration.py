@@ -120,14 +120,35 @@ def test_run_and_audit(vault, tmp_path, monkeypatch, allow, capsys):
     note, = (root / "wiki/notes").glob("*.md")
     assert "audit_verdict: pass" in note.read_text(encoding="utf-8")
     folder = tmp_path / "review"
-    folder.mkdir()
-    report = folder / "report.md"
+    (folder / "outputs").mkdir(parents=True)
+    for name in ("report.md", "outputs/RESULT.md", "outputs/summary.md"):
+        report = folder / name
+        report.write_text("See outputs/table.csv")
+        cli.main(["-c", s.config_path, "audit", str(report)])
+        audit = seen[-1]
+        assert audit.read_only and audit.task.meta["source_workdir"] == str(folder)
+        assert audit.task.meta["upstream_dirs"] == audit.task.meta["reference_dirs"] == [str(folder)]
+        assert json.dumps({"report": str(report), "workdir": str(folder), "outputs": [name]}) in audit.task.prompt
+
+
+@pytest.mark.parametrize("key", ["private_paths", "data_zones"])
+def test_audit_rejects_protected_run_sibling(vault, tmp_path, key, capsys):
+    s, _ = vault
+    run = tmp_path / "run"
+    (run / "outputs").mkdir(parents=True)
+    report = run / "outputs/RESULT.md"
     report.write_text("See outputs/table.csv")
-    cli.main(["-c", s.config_path, "audit", str(report)])
-    audit = seen[-1]
-    assert audit.read_only and audit.task.meta["source_workdir"] == str(folder)
-    assert audit.task.meta["upstream_dirs"] == [str(folder)]
-    assert json.dumps(str(report)) in audit.task.prompt
+    protected = run / "private"
+    protected.mkdir()
+    config = Path(s.config_path)
+    data = yaml.safe_load(config.read_text(encoding="utf-8"))
+    data.setdefault("policy", {})[key] = [str(protected) if key == "private_paths" else
+                                         {"path": str(protected), "level": "restricted"}]
+    config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(SystemExit) as done:
+        cli.main(["-c", s.config_path, "audit", str(report)])
+    assert done.value.code == 1
+    assert "outside private and restricted paths" in capsys.readouterr().err
 
 
 async def test_gateway_briefing_closes_publication(vault, tmp_path, monkeypatch):
