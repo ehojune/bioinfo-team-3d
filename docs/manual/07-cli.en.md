@@ -13,6 +13,8 @@ Direct assignments, plan-only requests and WSL selection keep their own routes.
 - Both accept `--json`. Unresolved findings or invalid audits return a nonzero status.
 - For automatic requests and local `run`, the audit gets read-only access to the researcher’s workspace and a list of collected files. It reviews HPC results on the PC without submitting another job.
 - Repairs resume the original session. Set `harness.max_repairs` from 0 to 3 (default 1). Zero still audits.
+- Follow-ups on automatic requests resume the researcher session that wrote the latest report.
+- When the request budget runs out, local `run` stops before the next audit or repair and prints the latest report and workspace path. A turn with unknown cost counts against the budget at its full cap.
 - Local commands have no gateway budget cards, HPC or MCP tools. Use only material approved for the model.
 
 ### Team mode

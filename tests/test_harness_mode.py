@@ -1,3 +1,4 @@
+import asyncio
 import time
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -7,7 +8,7 @@ import pytest
 from labhq import cli, harness_cli
 from labhq.adapters import is_read_only_task
 from labhq.gateway.server import RequestIn, _checkpoint_key
-from labhq.models import Task, TaskResult
+from labhq.models import AgentSpec, Task, TaskResult
 from labhq.orchestrator.harness import run_harness
 from labhq.settings import Settings
 from tests.test_shutdown_interrupted import make_hub
@@ -126,6 +127,84 @@ def test_local_cli_uses_no_server(tmp_path, monkeypatch, cmd, capsys):
     assert is_read_only_task(calls[-1].meta)
     if cmd == "audit":
         assert "evidence" in calls[-1].prompt
+
+
+@pytest.mark.parametrize("reserve", [True, False])
+@pytest.mark.parametrize("limit, caps, blocked, report", [
+    (0.02, [0.02], "audit_1", "run"),
+    (0.04, [0.03, 0.02], "repair_1", "run"),
+    (0.06, [0.03, 0.03, 0.02], "audit_2", "repair_1"),
+])
+def test_local_budget_preserves_last_report(tmp_path, monkeypatch, capsys, reserve, limit, caps, blocked, report):
+    s = Settings()
+    s.runner.agents_dir = str(Path(__file__).resolve().parents[1] / "agents")
+    s.runner.workspace_root = str(tmp_path / "runs")
+    s.policy.budget.per_task_usd = 0.03
+    s.policy.budget.per_request_usd = limit
+    s.policy.budget.reserve_before_dispatch = reserve
+    monkeypatch.setattr(Settings, "load", lambda path: s)
+    calls = []
+
+    async def run(self, task):
+        calls.append(task.budget_usd)
+        return answer(task, "repair")
+
+    monkeypatch.setattr(harness_cli.LocalRunner, "run_task", run)
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["run", "check"])
+    output = capsys.readouterr()
+    assert exc.value.code == 1 and calls == caps
+    assert output.out.strip() == report and "work" in output.err.splitlines()
+    assert f"budget exhausted before {blocked}" in output.err
+
+
+async def test_local_unknown_cost_holds_turn_cap():
+    budget = Settings().policy.budget
+    budget.per_request_usd = 0.035
+    agent = AgentSpec(id="researcher", name="Researcher", role="research", engine="codex")
+    runner = AsyncMock()
+    runner.run_task.return_value = TaskResult(task_id="run", agent_id="researcher", ok=True, text="report")
+    dispatch = harness_cli._local_dispatch(runner, agent, budget)
+    result, _, error = await run_harness(Task(agent_id="researcher", prompt="check"), dispatch, 1)
+    assert result.text == "report" and "budget exhausted" in error
+    runner.run_task.assert_awaited_once()
+    assert runner.run_task.await_args.args[0].budget_usd == 0.03
+
+
+@pytest.mark.parametrize("repair", [False, True])
+async def test_harness_followup_resumes_report_session(tmp_path, monkeypatch, repair):
+    hub = make_hub(tmp_path)
+    hub.set_roster("local", [{"id": "researcher", "engine": "codex"}])
+    hub.requests["r"].update(status="running", harness={"agent_id": "researcher", "max_repairs": 1})
+    calls = []
+
+    async def step(task):
+        calls.append(task)
+        turn = task.meta.get("harness_turn")
+        if not turn:
+            return TaskResult(task_id=task.id, agent_id=task.agent_id, ok=True, text="answer")
+        result = answer(task, "repair" if repair and turn == "audit_1" else "pass")
+        return result.model_copy(update={"session_id": turn, "workdir": f"work-{turn}"})
+
+    orch = hub.orchestrator
+    monkeypatch.setattr(orch, "run_step", step)
+    await orch.run_request("r")
+    assert hub.requests["r"]["status"] == "done"
+    assert calls[-1].meta["harness_turn"].startswith("audit_")
+    finished = asyncio.Event()
+    followup = orch.run_followup
+
+    async def wait_for_answer(rid, fid):
+        await followup(rid, fid)
+        finished.set()
+
+    monkeypatch.setattr(orch, "run_followup", wait_for_answer)
+    entry = await hub.astart_followup("r", "why?") if repair else hub.start_followup("r", "why?")
+    await asyncio.wait_for(finished.wait(), 5)
+    expected = "repair_1" if repair else "run"
+    assert entry["status"] == "done" and entry["agent_id"] == calls[-1].agent_id == "researcher"
+    assert calls[-1].resume_session_id == expected
+    assert calls[-1].meta["source_workdir"] == f"work-{expected}"
 
 
 async def test_orchestrator_runs_only_researcher_and_finishes_revised_report():

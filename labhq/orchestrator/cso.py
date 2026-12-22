@@ -3805,7 +3805,10 @@ class Orchestrator:
         if refusal:  # the same workspace and session, with an engine that would not keep it read-only
             await refuse(refusal, "refused_read_only")
             return
-        if direct:
+        if direct and req.get("harness") and req.get("followup_agent_id") == agent:
+            # The last ledger entry can be an independent audit by the same agent.
+            session_id, workdir = req.get("harness_session_id"), req.get("harness_workdir")
+        elif direct:
             session_id, workdir = self._last_agent_session(rid, agent)
         else:
             session_id, workdir = req.get("cso_session_id"), req.get("cso_workdir")
@@ -7373,6 +7376,8 @@ class Orchestrator:
                             budget_usd=req.get("budget_usd"),
                             meta={**refs, "title": text[:100], "project_dirs": req.get("project_dirs", [])})
                 result, results, error = await run_harness(base, self.run_step, config["max_repairs"])
+                req.update(followup_agent_id=config["agent_id"], harness_session_id=result.session_id,
+                           harness_workdir=result.workdir)
                 error = self.budget_denials.get(rid) or error
                 await self._finish(rid, result.text, results, ok=not error, error=error,
                                    preserve_report=bool(result.text.strip()))

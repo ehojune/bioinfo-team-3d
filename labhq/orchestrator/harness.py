@@ -38,9 +38,12 @@ async def run_harness(base, dispatch, max_repairs):
     results = {}
     meta = {**base.meta, "kind": "direct", "step_id": "harness", "revision": 0}
     task = base.model_copy(update={"meta": {**meta, "harness_turn": "run"}})
+    previous = None
     for number in range(1, max_repairs + 2):
         result = await dispatch(task)
         results[task.meta["harness_turn"]] = result.model_dump(mode="json")
+        if previous is not None and not result.ok and result.error_kind == "budget":
+            return previous, results, result.error or "Repair budget exhausted"
         if not result.ok or not result.text.strip():
             return result, results, result.error or "Empty or failed researcher response"
         audit = audit_task(base, result.text, number, result=result)
@@ -55,6 +58,7 @@ async def run_harness(base, dispatch, max_repairs):
             return result, results, "Audit failed: " + verdict["feedback"]
         if not result.session_id or not result.workdir:
             return result, results, "Cannot resume researcher session for repair"
+        previous = result
         task = Task(agent_id=base.agent_id, request_id=base.request_id, budget_usd=base.budget_usd,
                     resume_session_id=result.session_id,
                     prompt="Fix the audit findings and return the full revised report.\n" + verdict["feedback"],

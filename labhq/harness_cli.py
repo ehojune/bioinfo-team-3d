@@ -1,12 +1,15 @@
 """Local harness with no gateway, broker listener or persistent runner queue."""
 
 import json
+import math
 import sys
+from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .costs import task_cost_item
 from .intake import overlaps_restricted
-from .models import Task, new_id
+from .models import Task, TaskResult, new_id
 from .private_paths import resolve_private_paths
 from .test_guard import guard_test_path
 from .orchestrator.harness import audit_task, run_harness, valid_verdict
@@ -29,6 +32,33 @@ class LocalRunner(Runner):
 
     async def _on_approval(self, req):
         self.broker.resolve(req.id, False, "No approval channel in local mode")
+
+
+def _local_dispatch(runner, agent, budget):
+    limits = (budget.per_request_usd, budget.per_task_usd, agent.max_budget_usd)
+    if any(v is not None and (not math.isfinite(v) or v < 0) for v in limits):
+        raise ValueError("Invalid local budget")
+    remaining = Decimal(str(budget.per_request_usd)) if budget.per_request_usd else None
+    per_turn = min((v for v in limits[1:] if v), default=None)
+
+    async def dispatch(task):
+        nonlocal remaining
+        cap = per_turn
+        if remaining is not None:
+            # Turns are serial. With reservations enabled only whole cents can be held.
+            available = min(remaining, Decimal(str(cap))) if cap else remaining
+            cap = int(available * 100) / 100 if budget.reserve_before_dispatch else float(available)
+            if cap <= 0:
+                return TaskResult(task_id=task.id, agent_id=task.agent_id, ok=False, cost_usd=0,
+                                  error_kind="budget", error="Request budget exhausted before "
+                                  + task.meta["harness_turn"])
+        result = await runner.run_task(task.model_copy(update={"budget_usd": cap}))
+        if remaining is not None:
+            cost = task_cost_item(result, {"engine": agent.engine.value, "model": agent.model})["usd"]
+            remaining -= Decimal(str(cap if cost is None else cost))
+        return result
+
+    return dispatch
 
 
 async def execute(settings, args):
@@ -58,10 +88,11 @@ async def execute(settings, args):
             if (settings.runner.force_engine or agent.engine.value) not in ("codex", "mock"):
                 raise ValueError("Local harness requires a Codex researcher")
             runner.registry.agents[agent.id] = agent.model_copy(update={"builtin_mcp": [], "mcp": []})
+            dispatch = _local_dispatch(runner, agent, settings.policy.budget)
             if report is None:
-                result, turns, error = await run_harness(base, runner.run_task, config.max_repairs)
+                result, turns, error = await run_harness(base, dispatch, config.max_repairs)
             else:
-                result = await runner.run_task(audit_task(base, report))
+                result = await dispatch(audit_task(base, report))
                 turns = {"audit_1": result.model_dump(mode="json")}
                 error = result.error or "Audit failed"
                 if result.ok and valid_verdict(result.structured) and result.structured["verdict"] == "pass":
