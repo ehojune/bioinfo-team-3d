@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -86,8 +87,9 @@ def run_research(settings, prompt, *, model=None, max_repairs=None, topic=None, 
     if dry_run:
         return dict(workdir=str(run), command=execute(settings, run, "", dry_run=True, **options),
                     audit=do_audit, wiki=model_allowed(settings), checklist=topic)
-    run.mkdir(parents=True, mode=0o700)
-    (run / "outputs").mkdir(mode=0o700)
+    mkdir_opts = {} if os.name == "nt" else {"mode": 0o700}
+    run.mkdir(parents=True, **mkdir_opts)
+    (run / "outputs").mkdir(**mkdir_opts)
     meta = dict(workdir=str(run), prompt=prompt, model=model or settings.codex.model,
                 topic=topic, started=now(), session_ids=[], turns=[], repairs_done=0, verdict="pending")
     caps = settings.policy.budget

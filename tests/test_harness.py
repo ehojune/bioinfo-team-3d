@@ -173,3 +173,10 @@ def test_audit_fails_if_report_changes_in_flight(settings, tmp_path):
 
     with pytest.raises(ValueError, match="changed"):
         audit_report(settings, report, run_exec=Turns(change))
+
+
+def test_wiki_args_auto_approves_read_only_mcp():
+    from labhq.codex_runner import wiki_args
+
+    args = wiki_args("C:/cfg.yaml", "C:/run")
+    assert 'mcp_servers.labhq_wiki.default_tools_approval_mode="approve"' in args
