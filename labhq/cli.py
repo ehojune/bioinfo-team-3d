@@ -2096,8 +2096,13 @@ def main(argv: list[str] | None = None) -> None:
     wr = sub.add_parser("wsl-runner", help="이 설정의 WSL runner 시작·종료")
     wr.add_argument("action", choices=("start", "stop"))
     wiki = sub.add_parser("wiki", help="link a local LLM-wiki folder as a read-only, provenance-tracked reference (#827)")
-    wiki.add_argument("action", choices=("connect", "status", "reindex", "search", "disconnect"))
-    wiki.add_argument("target", nargs="?", help="connect: the wiki folder; search: the query")
+    wiki.add_argument("action", choices=("connect", "status", "reindex", "search", "disconnect", "export"))
+    for flag in ("apply", "allow-model", "force", "refresh-interests"):
+        wiki.add_argument("--" + flag, action="store_true")
+    wiki.add_argument("--title")
+    wiki.add_argument("--subdir", default="notes")
+    wiki.add_argument("--tags", nargs="+", default=[])
+    wiki.add_argument("target", nargs="?", help="folder for connect, query for search, workdir or Markdown for export")
     sub.add_parser("agents")
     storage = sub.add_parser("storage", help="open the storage choice card for a finished request, or redraft, republish or rebuild its edition")
     storage.add_argument("id")
@@ -2336,7 +2341,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "wiki":
         from .wiki import cli_main as wiki_cli
 
-        raise SystemExit(wiki_cli(s, args.action, args.target, p))
+        raise SystemExit(wiki_cli(s, args.action, args.target, p, args))
     elif args.cmd == "doctor":
         from .doctor import collect, render, run_canaries, save
 

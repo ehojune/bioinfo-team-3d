@@ -209,7 +209,7 @@ PC를 다시 켜도 저장소 폴더에서 같은 `up`·`open` 명령을 씁니�
 4. **요청 취소**는 실행을 끊고 끝난 단계의 부분 보고서를 남깁니다. 실행 중 **이 요청에 메모**는 다음 계획·단계부터 전달됩니다.
 
 직원을 고르거나 노란 메모를 책상에 끌면 직접 맡깁니다. GitHub URL·DOI·경로는 **참고**로 붙입니다.
-내 LLM-wiki 폴더는 `labhq wiki connect <폴더>`로 읽기 전용 참고자료로 연결할 수 있습니다(설정 `wiki:`, 기본 꺼짐). 지금은 색인과 검색 명령까지이며, 직원이 쓰는 도구와 보고 반영은 다음 단계입니다. 노트마다 상대 경로·줄·해시·수정 시각·원문 DOI를 기록하고, 요약 노트는 원논문 독해로 치지 않습니다. 실제 사용은 미검증입니다. ([#827](https://github.com/ehojune/bioinfo-team-3d/issues/827))
+`labhq wiki connect <폴더>`로 LLM-wiki 연결을 미리 확인합니다. 이 브랜치에서는 `--apply`를 붙이면 설정을 저장하고 색인을 만듭니다. 모델에 노트를 보여 주려면 `--allow-model`도 붙이세요. 보고서는 `labhq wiki export report.md`로 저장합니다. [wiki 설정](docs/manual/15-config.md)
 [폰 접속](docs/manual.md#띄우기와-접속) · [화면·승인 상세](docs/manual.md#웹-사무실)
 
 ## 안전하게 쓰려면

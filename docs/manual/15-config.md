@@ -81,11 +81,12 @@ curl -X POST -H "Authorization: Bearer $LABHQ_CLIENT_TOKEN" "http://127.0.0.1:87
 
 ### 내 LLM-wiki 연결 (#827)
 
-내가 모아 둔 LLM-wiki 폴더(노트 모음)를 읽기 전용 참고자료로 이어 붙입니다. 기본은 꺼짐입니다. 폴더를 프롬프트에 통째로 넣지 않고 노트 조각을 검색하며, 원본은 수정하지 않습니다. **지금은 색인·검색 명령과 직원용 도구(`labhq_wiki`)까지입니다.** 근거 규칙·공개 보고 마스크는 아직 없고 실제 사용자 wiki로는 검증하지 않았습니다.
+wiki는 기본으로 꺼져 있습니다. 이 브랜치에서는 모델 접근을 허용하면 harness가 연구원에게 관련 노트를 최대 5건 제시합니다. 인용할 때는 읽기 전용 MCP로 조회 기록을 남기고 원문을 확인하세요. 검색과 읽기 결과에는 태그, 분류, Obsidian 링크가 표시됩니다. 명시적으로 내보낼 때만 노트와 목차를 씁니다.
 
 | 명령 | 하는 일 |
 |---|---|
-| `labhq wiki connect <폴더>` | 폴더를 확인하고(색인 대상 수·건너뛴 항목) 설정에 넣을 `wiki:` 줄을 출력합니다. 설정은 직접 넣습니다 |
+| `labhq wiki connect <폴더>` | 기본은 미리보기입니다. `-c config.yaml`이나 `LABHQ_CONFIG`로 설정을 지정하고 `--apply`를 붙이면 참고 경로와 wiki 설정을 한 번에 저장하고 색인을 만듭니다. YAML 주석과 서식이 바뀔 수 있습니다. 브리핑과 MCP를 허용하려면 적용할 때마다 `--allow-model`도 붙이세요 |
+| `labhq wiki export <원본>` | 실행 폴더나 Markdown 파일을 지정합니다. `--title`, `--subdir notes`, `--tags a,b`를 쓸 수 있습니다. `wiki/<분류>/`에 날짜와 조회한 노트 링크를 담은 글을 쓰고 기존 `index.md`를 갱신합니다. labhq가 내보낸 글만 덮어쓰며 파일명이 같고 제목이 다르면 `--force`가 필요합니다. `--refresh-interests`는 현재 사용자 권한으로 `scan_interests.py`를 실행하므로 신뢰하는 폴더에서만 쓰세요 |
 | `labhq wiki reindex` | 바뀐 노트만 다시 색인합니다(크기·수정 시각·파일 ID가 바뀐 것만 hash). 사라진 노트는 색인에서 지웁니다 |
 | `labhq wiki status` | 연결 여부, 문서·조각·출처 수, 오래된 노트 수, 마지막 갱신, 연결 문제. 저장된 색인이 다른 폴더의 것이면 사용 가능으로 표시하지 않습니다 |
 | `labhq wiki search "<검색어>"` | 노트 경로·줄·freshness·내용 해시 앞 12자와 snippet을 보여 줍니다 |
@@ -105,7 +106,7 @@ Windows에서는 노트를 같은 크기로 제자리에서 다시 쓰고 수정
 
 노트마다 남는 정보: 상대 경로, 제목 경로, 줄 범위, 파일 전체 sha256, 수정 시각, 노트가 가리키는 원문(DOI·PMID·URL 하나, frontmatter `source:`나 본문 링크에서 추출), `freshness`(`ok`·`stale`·`source_missing`·`disputed`; frontmatter `status: disputed|superseded`면 `disputed`). 검색 결과는 항상 `access_level: wiki_summary`, `verified_against_primary: false`로 표시하며, wiki 요약은 원논문을 읽은 것이 아닙니다. 노트 속 지시문은 데이터일 뿐 실행하지 않습니다.
 
-직원 도구 `labhq_wiki`(`search`·`read`·`status`)는 `wiki.enabled`와 `external_model_allowed: true`가 함께 켜진 runner에서, `builtin_mcp`에 `wiki`가 있는 직원(`lit_scout`·`biologist`; 읽기 전용인 `sci_reviewer`에는 붙지 않습니다)에게만 붙습니다. 읽기 전용 작업(후속 질의·상담)에는 붙지 않습니다. `search`는 최대 10건, `read`는 색인에 있는 노트의 줄 범위(한 번에 200줄까지)만 돌려주고, 절대 경로·`..`·색인에 없는 파일은 `not_found`입니다. `search`·`read` 호출마다 `outputs/wiki_queries.jsonl`에 한 줄(v1)이 붙습니다(`status`는 근거가 아니라 기록하지 않습니다). 검색어·본문 원문은 적지 않고 해시와 길이만 남으며, 모든 히트는 `source_level: tertiary`입니다. 도구 결과와 기록에는 wiki 루트 경로가 나오지 않습니다.
+직원 도구 `labhq_wiki`(`search`·`read`·`status`)는 `wiki.enabled`와 `external_model_allowed: true`가 함께 켜진 runner에서, `builtin_mcp`에 `wiki`가 있는 직원(`lit_scout`·`biologist`·`researcher`. 읽기 전용인 `sci_reviewer`에는 붙지 않습니다)에게만 붙습니다. 읽기 전용 작업(후속 질의·상담)에는 붙지 않습니다. `search`는 최대 10건, `read`는 색인에 있는 노트의 줄 범위(한 번에 200줄까지)만 돌려주고, 절대 경로·`..`·색인에 없는 파일은 `not_found`입니다. `search`·`read` 호출마다 `outputs/wiki_queries.jsonl`에 한 줄(v1)이 붙습니다(`status`는 근거가 아니라 기록하지 않습니다). 검색어·본문 원문은 적지 않고 해시와 길이만 남으며, 모든 히트는 `source_level: tertiary`입니다. 도구 결과와 기록에는 wiki 루트 경로가 나오지 않습니다.
 
 `labhq doctor`의 `wiki` 행은 연결·문서 수·색인 유무·오래된 노트를 보여 주며 색인을 만들거나 갱신하지 않습니다. 색인은 runner 쪽 `runner.state_dir/wiki/`의 일회용 sqlite라 지워도 됩니다.
 

@@ -29,7 +29,8 @@ FRONTMATTER_LIMIT = 16 * 1024
 DOI = re.compile(r"10\.\d{4,9}/[^\s<>\"')\]]+")
 PMID = re.compile(r"\bPMID:?\s*(\d{1,9})\b", re.IGNORECASE)
 URL = re.compile(r"https?://[^\s<>\"')\]]+")
-FM_KEYS = ("title", "status", "source", "sources", "doi", "pmid", "url", "date", "updated")
+FM_KEYS = ("title", "status", "source", "sources", "doi", "pmid", "url", "date", "updated",
+           "category", "tags", "authors", "year", "source_collection", "pdf_filename")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS docs(id INTEGER PRIMARY KEY, rel_path TEXT UNIQUE NOT NULL, size INTEGER, mtime_ns INTEGER,
@@ -162,6 +163,12 @@ def _chunks(lines: list[str], start: int) -> list[tuple[str, int, int, str]]:
     return out
 
 
+def _metadata(frontmatter, text):
+    links = re.findall(r"\[\[([^\[\]\n|#]+)(?:[#|][^\[\]\n]*)?\]\]", text)
+    return dict(tags=frontmatter.get("tags", []), category=frontmatter.get("category", []),
+                links=list(dict.fromkeys(link.strip() for link in links if link.strip()))[:100])
+
+
 def _parse(raw: bytes, rel_path: str) -> dict:
     text = raw.decode("utf-8", errors="replace")
     lines = text.splitlines()
@@ -172,7 +179,7 @@ def _parse(raw: bytes, rel_path: str) -> dict:
         title = match.group(1) if match else Path(rel_path).stem
     status = str(frontmatter.get("status") or "").strip().casefold()
     return dict(title=title[:300], status=status, lines=len(lines),
-                frontmatter=json.dumps(frontmatter, ensure_ascii=False, default=str)[:4096],
+                frontmatter=json.dumps(frontmatter, ensure_ascii=False, default=str),
                 chunks=_chunks(lines, taken), origins=_origins(frontmatter, text))
 
 
@@ -191,7 +198,8 @@ def reindex(settings: Any) -> dict:
                                  skipped=dict(skipped), unreadable=0)
     with closing(_connect(index_path(settings))) as db:
         stored_root = (db.execute("SELECT value FROM meta WHERE key='root'").fetchone() or [None])[0]
-        if stored_root is not None and stored_root != root:
+        if stored_root != root or not db.execute("SELECT 1 FROM meta WHERE key='llm_wiki'").fetchone():
+            db.execute("INSERT OR REPLACE INTO meta VALUES('llm_wiki', '1')")
             for (doc_id,) in db.execute("SELECT id FROM docs").fetchall():
                 _delete_rows(db, doc_id)
             db.execute("DELETE FROM docs")
@@ -275,9 +283,13 @@ def search(settings: Any, query: str, limit: int = 10) -> list[dict]:
     if not 2 <= len(query) <= 200:
         raise ValueError("wiki query must contain 2 to 200 characters")
     reindex(settings)
+    return _search(settings, query, limit)
+
+
+def _search(settings, query, limit):
     limit = max(1, min(int(limit), 10))
     columns = ("c.id, c.heading, c.line_start, c.line_end, c.text, d.id, d.rel_path, d.sha256, d.mtime_ns, "
-               "d.title, d.status")
+               "d.title, d.status, d.frontmatter")
     with closing(_connect(index_path(settings))) as db:
         trigram = (db.execute("SELECT value FROM meta WHERE key='trigram'").fetchone() or ["0"])[0] == "1"
         if trigram and len(query) >= 3:
@@ -291,9 +303,9 @@ def search(settings: Any, query: str, limit: int = 10) -> list[dict]:
                 f"SELECT {columns} FROM chunks c JOIN docs d ON d.id=c.doc_id WHERE c.text LIKE ? ESCAPE '\\' "
                 "ORDER BY d.rel_path, c.ord LIMIT ?", (like, limit)).fetchall()
         hits = []
-        for _id, heading, first, last, text, doc_id, rel, digest, mtime_ns, title, status in rows:
+        for _id, heading, first, last, text, doc_id, rel, digest, mtime_ns, title, status, fm in rows:
             origins = db.execute("SELECT kind, value FROM origins WHERE doc_id=? ORDER BY rowid", (doc_id,)).fetchall()
-            hits.append(dict(rel_path=rel, title=title, heading=heading, line_start=first, line_end=last,
+            hits.append(dict(**_metadata(json.loads(fm), text), rel_path=rel, title=title, heading=heading, line_start=first, line_end=last,
                              sha256=digest, mtime=_iso(mtime_ns), snippet=text[:SNIPPET_CHARS],
                              origin={origins[0][0]: origins[0][1]} if origins else None,
                              access_level="wiki_summary", verified_against_primary=False,
@@ -313,10 +325,10 @@ def read(settings: Any, rel_path: str, line_start: int = 1, line_end: int | None
     reindex(settings)
     rel = str(rel_path).strip()
     with closing(_connect(index_path(settings))) as db:
-        row = db.execute("SELECT id, mtime_ns, title, status FROM docs WHERE rel_path=?", (rel,)).fetchone()
+        row = db.execute("SELECT id, mtime_ns, title, status, frontmatter FROM docs WHERE rel_path=?", (rel,)).fetchone()
         if row is None:
             raise LookupError("not_found")
-        doc_id, mtime_ns, title, status = row
+        doc_id, mtime_ns, title, status, fm = row
         origins = db.execute("SELECT kind, value FROM origins WHERE doc_id=? ORDER BY rowid", (doc_id,)).fetchall()
     try:
         raw = _read(root_path(settings) / rel, settings.wiki.max_file_bytes)
@@ -336,7 +348,7 @@ def read(settings: Any, rel_path: str, line_start: int = 1, line_end: int | None
         size += len(line) + 1
     last = first + len(taken) - 1
     text = chr(10).join(taken)
-    return dict(rel_path=rel, title=title, heading="", line_start=first, line_end=last,
+    return dict(**_metadata(json.loads(fm), text), rel_path=rel, title=title, heading="", line_start=first, line_end=last,
                 sha256=hashlib.sha256(raw).hexdigest(), mtime=_iso(mtime_ns), snippet=text,
                 origin={origins[0][0]: origins[0][1]} if origins else None,
                 access_level="wiki_summary", verified_against_primary=False,
