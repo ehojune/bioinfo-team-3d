@@ -48,13 +48,19 @@ def cli_main(settings, action, target, parser, args=None) -> int:
             if args and args.apply:
                 _connect(settings, target, args.allow_model)
                 return 0
-            probe = settings.model_copy(update={"wiki": settings.wiki.model_copy(
-                update={"enabled": True, "root": target})})
+            probe = settings.model_copy(deep=True)
+            root = Path(target).expanduser().absolute()
+            if not plain_root(root):
+                raise ValueError("Expected a plain wiki folder")
+            if not probe.runner.reference_roots:
+                probe.runner.reference_roots.append(str(root))
+            probe.wiki = settings.wiki.model_copy(update={"enabled": True, "root": str(root)})
             files, skipped = walker.list_files(probe)
             print(f"연결할 수 있습니다: {target}\n  색인 대상 {len(files)}개"
                   + (f", 건너뜀 {dict(skipped)}" if skipped else ""))
 
-            block = yaml.safe_dump({"wiki": {"enabled": True, "root": str(target), "external_model_allowed": False}},
+            block = yaml.safe_dump({"runner": {"reference_roots": probe.runner.reference_roots},
+                                    "wiki": {"enabled": True, "root": str(root), "external_model_allowed": False}},
                                    allow_unicode=True, sort_keys=False, default_flow_style=False)
             print("설정 파일에 다음을 넣은 뒤 `labhq wiki reindex`를 실행하세요(wiki 폴더는 읽기만 합니다):" + chr(10) + block.rstrip())
         elif action == "export":

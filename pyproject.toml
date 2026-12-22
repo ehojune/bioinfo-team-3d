@@ -1,26 +1,13 @@
 [project]
 name = "labhq"
-version = "1.0.0"
-description = "Bio lab HQ: run a team of CLI coding agents (Claude Code, Codex, Gemini CLI) as a bioinformatics research lab"
+version = "2.0.0"
+description = "Single-agent Codex research runs, independent audits and two-way local wiki integration"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = [
-  "fastapi>=0.110",
-  "uvicorn>=0.29",
-  "websockets>=12",
-  "httpx>=0.27",
-  "pydantic>=2.6",
-  "pyyaml>=6",
-  "mcp>=2.0",
-  "markdown-it-py>=3.0",
-]
-
-[project.urls]
-Repository = "https://github.com/ehojune/bioinfo-team-3d"
+dependencies = ["pydantic>=2.6", "pyyaml>=6", "mcp>=2.0"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-asyncio>=0.23", "pytest-xdist==3.8.0", "pytest-timeout==2.4.0", "filelock>=3.16,<4"]
-alphagenome = ["alphagenome>=0.10.0"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "pytest-timeout>=2.4"]
 
 [project.scripts]
 labhq = "labhq.cli:main"
@@ -33,17 +20,11 @@ build-backend = "setuptools.build_meta"
 include = ["labhq*"]
 
 [tool.setuptools.package-data]
-labhq = ["config/*.yaml", "web/*", "web/ui/*", "web/lab3d/*", "web/lab3d/src/*", "web/lab3d/assets/*",
-         "bench_data/cases/*.yaml", "bench_data/references/*.md", "bench_data/references/*.tsv",
-         "bench_data/checks/*.py",
-         "research/packs/*.yaml", "research/semantics_v1.yaml", "research/input_fit.yaml",
-         "vocab/*.yaml", "vocab/*.tsv", "vocab/NOTICE.md", "evidence/NOTICE.md",
-         "evidence/LICENSE-APACHE-2.0.txt", "facilities/*.yaml",
-         ".claude-plugin/*.json", "skills/.claude-plugin/*.json", "skills/*/*", "skills/*/*/*",
-         "web/vendor/three/*", "web/vendor/three/build/*", "web/vendor/three/examples/jsm/*/*"]
+labhq = ["config/*.yaml", "vocab/topic_checklists.yaml", "evidence/NOTICE.md", "evidence/LICENSE-APACHE-2.0.txt"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-timeout = 300   # seconds per test (#1198); Linux CI sets timeout_method=signal; Windows falls back to thread
+timeout = 30
 testpaths = ["tests"]
-pythonpath = ["."]   # tests import scripts/* (redact_stream) the same way under `pytest` and `python -m pytest`
+pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"

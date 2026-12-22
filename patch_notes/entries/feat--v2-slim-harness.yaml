@@ -1,0 +1,6 @@
+pr: 1544
+rows:
+  - sha: 9627e31
+    at: "2026-12-22 16:51"
+    summary: 멀티에이전트·웹 UI를 보관 태그로 옮기고 초경량 Codex 단일 하네스와 llm-wiki CLI(v2.0)로 재정비했습니다.
+    text: 기존 전체 코드를 v1-multiagent-archive 태그에 보존하고 labhq/ Python을 98,770줄에서 3,000줄로, 테스트를 155,280줄에서 1,010줄로 줄였다. 핵심 명령 6개(init, doctor, verify, run, audit, wiki)와 경로 가드, Karpathy llm-wiki 양방향 연동을 유지했다.
