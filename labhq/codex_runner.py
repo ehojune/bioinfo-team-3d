@@ -43,7 +43,12 @@ def discover_codex(binary="auto"):
 
 
 def environment(settings):
-    return {**os.environ, **{k: os.path.expandvars(v) for k, v in settings.codex.env.items()}}
+    env = os.environ.copy()
+    if WINDOWS:
+        # Desktop's registered Core identity belongs to its process, not the standalone CLI.
+        env.pop("CODEX_WINDOWS_REGISTERED_CORE", None)
+    env.update({k: os.path.expandvars(v) for k, v in settings.codex.env.items()})
+    return env
 
 
 def wiki_args(config, workdir):

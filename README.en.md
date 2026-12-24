@@ -29,6 +29,9 @@ Select another file with `labhq -c FILE …` or `LABHQ_CONFIG`.
 
 - The researcher writes `outputs/RESULT.md`. A fresh read-only session checks the evidence.
 - Repairs resume the writer once by default. Use `--max-repairs 0…3` or `--no-audit`.
+- Before each repair, labhq keeps the current report in `outputs/revisions/`, starting with `RESULT.0.md`. It logs repair messages in `outputs/fix_log.md`.
+- If the repaired file is unchanged, missing, blank or invalid UTF-8, labhq keeps the previous report and its `repair` verdict and stops with `report_unchanged`.
+- On Windows, the standalone Codex CLI no longer inherits Desktop's process marker `CODEX_WINDOWS_REGISTERED_CORE`. Writer and auditor sandbox permissions are unchanged.
 - Review `harness_meta.json` before sharing. It includes your prompt and session IDs.
 - Verify checks output SHA-256 hashes against the manifest and validates optional wiki logs. It cannot authenticate the manifest or establish factual accuracy.
 - Budget limits of zero or null are unlimited. A positive limit stops the next turn when cumulative cost reaches it or cost is unavailable. The first turn may already incur charges.
