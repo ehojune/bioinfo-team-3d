@@ -49,6 +49,23 @@ def test_discovery_and_shim_refusal(tmp_path, monkeypatch):
     assert runner.discover_codex() == str(exe)
 
 
+@pytest.mark.parametrize("windows", [True, False])
+def test_registered_core_identity_is_local_to_windows_parent(monkeypatch, windows):
+    monkeypatch.setattr(runner, "WINDOWS", windows)
+    marker = "CODEX_WINDOWS_REGISTERED_CORE"
+    monkeypatch.setenv(marker, "1")
+    monkeypatch.setenv("CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY", "family")
+    monkeypatch.setenv("LABHQ_TEST_VAR", "example")
+    settings = Settings(codex={"env": {"LABEL": "$LABHQ_TEST_VAR"}})
+    child = runner.environment(settings)
+    assert (marker in child) == (not windows)
+    assert os.environ[marker] == "1"
+    assert child["CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY"] == "family"
+    assert child["LABEL"] == "example"
+    settings.codex.env[marker] = "explicit"
+    assert runner.environment(settings)[marker] == "explicit"
+
+
 def test_mcp_config_and_stdin(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "WINDOWS", True)
     root = tmp_path / "wiki"

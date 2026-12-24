@@ -28,6 +28,9 @@ labhq verify RUN_DIR
 
 - 연구 세션이 `outputs/RESULT.md`를 씁니다. 새 읽기 전용 세션이 근거를 확인합니다.
 - 수정이 필요하면 원래 세션을 재개합니다. 기본 1회이며 `--max-repairs 0…3` 또는 `--no-audit`로 조절합니다.
+- 수정 전 본문은 `outputs/revisions/RESULT.0.md`부터 순서대로 보관하고, 수정 응답은 `outputs/fix_log.md`에 남깁니다.
+- 수정본이 그대로이거나 파일이 없거나 비어 있거나 UTF-8로 읽을 수 없으면 이전 본문과 `repair` 판정을 유지하고 `report_unchanged`로 멈춥니다.
+- Windows에서는 별도 Codex CLI를 시작할 때 Desktop의 프로세스 식별 표시인 `CODEX_WINDOWS_REGISTERED_CORE`를 상속하지 않습니다. 작성과 검토의 샌드박스 권한은 그대로입니다.
 - `harness_meta.json`에는 질문과 세션 정보가 남습니다. 공유 전에 내용을 확인하세요.
 - `verify`는 manifest와 출력 파일의 SHA-256, 선택적 wiki 조회 기록 형식을 확인합니다. 서명이나 사실 검증 기능은 없습니다.
 - 예산은 0 또는 null이면 무제한입니다. 양수 한도가 있으면 누적 비용이 한도에 닿거나 비용을 알 수 없을 때 다음 호출을 멈춥니다. 첫 호출도 과금될 수 있습니다.
